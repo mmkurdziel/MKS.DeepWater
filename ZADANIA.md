@@ -81,7 +81,7 @@ Numeracja ciągnie się dalej, żeby nie mieszać dwóch list.
 | # | Zadanie | Status |
 |---|---|---|
 | 14 | Składki: wymiar roczny i liczba osób | 🔎 W przeglądzie |
-| 15 | Składki: ekrany wprowadzania i prezentacji | ⬜ Oczekuje |
+| 15 | Składki: ekran rozliczenia roku | 🔎 W przeglądzie |
 
 Status `🔎 W przeglądzie` oznacza: kod gotowy, testy zielone, gałąź czeka na przegląd
 właściciela repozytorium. Zgodnie z punktem 3 „Jak korzystać z tego pliku" to **nie** jest
@@ -817,52 +817,99 @@ Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indek
 
 ---
 
-### Zadanie 15 — Składki: ekrany wprowadzania i prezentacji
+### Zadanie 15 — Składki: ekran rozliczenia roku
 
-**Status:** ⬜ Oczekuje (po scaleniu zadania 14)
+**Status:** 🔎 W przeglądzie (gałąź `zadanie-15-ekran-wplat`)
 
-**Cel.** Wprowadzanie wpłat i przeglądanie rozliczeń z wyborem roku. Zadanie 14 dało schemat,
-ale wpłaty nadal powstają wyłącznie w danych startowych — przez aplikację nie da się wpisać
-ani jednej.
+**Cel.** Jeden ekran, na którym widać kto ile wpłacił za wybrany rok, a przede wszystkim
+**kto nie wpłacił nic**. Zadanie 14 dało schemat; tu powstaje widok.
+
+**Ustalenia podjęte przy analizie**
+
+- Lista jest **płaska**: jeden wiersz na członka, kolumny Nr, Imię, Nazwisko, Stawka, Osób,
+  Kwota łącznie, Kwota aktualna, Pozostało, Stan. Kliknięcie w wiersz rozwija wpłaty
+  z datami i kwotami.
+- **Trzy stany wyróżnienia, nie dwa.** „Nic nie wpłacił" (czerwony) i „nie dopłacił"
+  (żółty) to różne sprawy i w obu robi się co innego. Opłacone i nadpłata bez wyróżnienia.
+  Do tego filtr „tylko zalegający", bo przy kilkudziesięciu członkach samo kolorowanie
+  przestaje wystarczać, gdy trzeba zrobić listę do obdzwonienia.
+- Lista jest napędzana **wymiarem roku**, nie wpłatami — dlatego członek bez ani jednej
+  wpłaty nie znika z zestawienia. To jest fundament wymagania.
+- **Rok domyślny = otwarty rok składkowy**, nie rok z kalendarza. 1 stycznia rok
+  kalendarzowy wskazywałby rok bez stawki i bez wpłat, a ekran otwierałby się pusty.
+- **Lata w filtrze liczone z wymiarów, nie z wpłat.** Rok dopiero otwarty, w którym nikt
+  nie zapłacił, przy liczeniu z wpłat zniknąłby z listy — a to jest ten rok, który
+  w styczniu interesuje najbardziej. Otwarty rok dokładany nawet bez wymiarów, żeby dało
+  się na niego wejść i nacisnąć „Otwórz rok".
+- **Podsumowanie liczone z całego roku**, nie z przefiltrowanej listy — inaczej zaznaczenie
+  filtra zmieniałoby sumy i nie dałoby się ich czytać.
+- Członek **bez wymiaru** na dany rok (dopisany po otwarciu roku) nie wchodzi do tabeli,
+  tylko do paska ostrzegawczego z przyciskiem „Otwórz rok". To inny stan niż brak wpłaty
+  i nie miesza się z nim w jednej tabeli.
+- Rozwijanie szczegółów w wierszu **zastąpiło** planowany wcześniej osobny ekran składek
+  członka — wszystko jest na jednym widoku, zakres zadania zmalał.
 
 **Zakres**
 
-- `FeesController` — `[Authorize]`, `CancellationToken` w każdej akcji,
-  `[ValidateAntiForgeryToken]` na każdym `POST`, link „Składki" w `_Layout.cshtml`.
-- **Ekran roku składkowego** (`Fees/Index?year=`): tabela po członkach — liczba osób
-  z wymiaru, stawka, kwota docelowa, wpłacono, saldo, liczba wpłat; podsumowanie sum
-  docelowych, wpłaconych i zaległości; wyróżnione niedopłaty i nadpłaty. Wybór roku jako
-  `<select>` z lat istniejących, nie `<input type="number">` — przy okazji ta sama poprawka
-  na liście członków, gdzie dziś da się wpisać rok 1823 i dostać pustą kolumnę bez
-  komunikatu. Projekcja jednym zapytaniem z podzapytaniem skorelowanym, bez pętli z `await`.
-  Tu też akcja **„Otwórz rok składkowy"**, widoczna tylko gdy stawka istnieje,
-  a wymiaru jeszcze nie ma.
-- **Ekran składek członka** (`Fees/Member/{id}?year=`): nagłówek z wymiarem roku i lista
-  wpłat; dodaj / edytuj / usuń miękko / przywróć; przełącznik „pokaż usunięte". Wiersze
-  z importu oznaczone, z widoczną deklaracją wpłacającego i oryginalnym tytułem przelewu.
-- **Formularz wpłaty** (`Fees/Create`, `Fees/Edit`): członek, rok składkowy, data, kwota,
-  forma, nr dokumentu, uwagi, opcjonalnie deklarowana liczba osób. Rok bez wymiaru odrzucany
-  **komunikatem walidacji**, nie wyjątkiem z klucza obcego; lista lat zawiera tylko te,
-  które ten członek ma otwarte.
-- Potwierdzenie przed zapisem przy zmianie liczby osób na karcie członka — dziś jest
-  komunikat **po** zapisie, co zostało świadomie odłożone z zadania 14.
+- `FeesController` — `Index` (filtr roku, filtr zalegających) i `OpenYear` (POST).
+- `FeeYearListViewModel`, `FeeYearRow`, `FeePaymentRow` — stany wiersza i klasy wyróżnienia
+  w modelu widoku, nie w Razorze.
+- `Views/Fees/Index.cshtml` — tabela z wierszami rozwijanymi przez Bootstrap `collapse`,
+  podsumowanie, pasek brakujących wymiarów, stan pusty.
+- `MembershipFeeService` — `GetFeeYearsAsync`, `CountMissingDimensionsAsync`, `HasRateAsync`.
+- `PaymentExtensions` — opisy form wpłaty i źródeł rekordu.
+- `_Layout.cshtml` — zakładka „Wpłaty”.
+- `site.css` — kursor wiersza i obrót strzałki.
+- Lista członków: wolne pole roku zamienione na listę rozwijaną z lat, które istnieją;
+  rok domyślny ujednolicony z ekranem wpłat. Wcześniej dało się wpisać rok 1823 i dostać
+  pustą kolumnę wpłat bez żadnego komunikatu.
+- Dane startowe rozbudowane tak, żeby pokazywały wszystkie stany ekranu.
 
-**Testy jednostkowe**
+**Jedno zapytanie na ekran**
 
-- liczba osób i kwota docelowa brane z wymiaru, nie z karty — po zmianie karty widok roku
-  archiwalnego pokazuje wartości historyczne;
-- saldo przy nadpłacie, niedopłacie i braku wpłat;
-- usunięta miękko wpłata nie wchodzi do sumy ani do salda;
-- wpłata na rok wcześniejszy przechodzi, na rok bez wymiaru daje błąd walidacji;
-- lista lat w selekcie zawiera tylko lata istniejące;
-- „Otwórz rok składkowy" uruchomione dwa razy nic nie dubluje;
-- `Kazda_akcja_async_ma_parametr_CancellationToken` dla `FeesController` + testy anulowania;
-- każda akcja `POST` ma `[ValidateAntiForgeryToken]` — test refleksyjny.
+Cała tabela razem z rozwijanymi wpłatami pobiera się **jednym** zapytaniem — sprawdzone
+sondą liczącą polecenia SQL przez `DbCommandInterceptor`. Iloczyn stawki i liczby osób liczy
+baza (`"PersonCount" * "BaseFeeAmount"`). Właściwości wyliczanej `MemberFeeYear.TargetAmount`
+**nie da się** przetłumaczyć na SQL — `OrderBy(y => y.TargetAmount)` rzuca
+`InvalidOperationException`, więc w zapytaniu stoi iloczyn kolumn.
+
+Suma wpłat jest jedynym podzapytaniem. Pierwsza wersja miała trzy (suma, saldo, liczba rat);
+saldo to odejmowanie dwóch wartości, które już są, a liczba rat to `Count` z listy, która
+i tak jest pobierana — więc dwa podzapytania zniknęły.
+
+Filtr „tylko zalegający" działa po materializacji: w SQL-u wymagałby powtórzenia podzapytania
+o sumę wpłat, a lista liczy dziesiątki wierszy.
+
+**Testy jednostkowe** — 100/100 zielone (było 78, doszło 22)
+
+- rok domyślny to otwarty rok składkowy; wybrany rok ma pierwszeństwo;
+- filtr pokazuje wszystkie lata malejąco; **rok bez ani jednej wpłaty jest w filtrze**;
+- kwota łącznie = stawka × osoby; kwota aktualna = suma wpłat; pozostało = różnica;
+- **rok archiwalny pokazuje stawkę i liczbę osób z wymiaru**, nie dzisiejsze;
+- **członek bez wpłat jest na liście i wyróżniony** (`table-danger`, „Brak wpłat”);
+- niedopłata wyróżniona inaczej (`table-warning`); opłacone i nadpłata nie są zaległością;
+- szczegóły pokazują każdą wpłatę z datą i kwotą, po kolei; bez wpłat — pusta lista;
+- usunięta miękko wpłata nie wchodzi ani do sumy, ani do szczegółów;
+- filtr zalegających zawęża listę, ale **nie rusza sum**;
+- członek dopisany po otwarciu roku jest policzony w ostrzeżeniu i nie ma go w tabeli;
+- „Otwórz rok" z ekranu zakłada brakujące wymiary;
+- rok bez uchwalonej stawki nie daje się otworzyć;
+- `Kazda_akcja_async_ma_parametr_CancellationToken` i test anulowania;
+- `Kazda_akcja_POST_ma_ValidateAntiForgeryToken` — nowa straż refleksyjna.
 
 **Ukończone, gdy**
 
-- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
-- [ ] `dotnet test` — wszystkie zielone
-- [ ] wpłatę da się wpisać, poprawić i usunąć przez aplikację
+- [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [x] `dotnet test` — 100/100 zielone
+- [x] ekran sprawdzony na działającej aplikacji: trzy stany wyróżnienia, rozwijane raty,
+      filtr zalegających, rok archiwalny ze stawką historyczną
 - [ ] przegląd kodu przez właściciela repozytorium
 - [ ] scalenie do `main`
+
+**Poza zakresem — zostaje do zrobienia**
+
+Formularza wpłaty nadal **nie ma**: wpłaty powstają tylko w danych startowych i przez
+przyszły import. Ekran jest na dziś wyłącznie do oglądania. Dodawanie, edycja i miękkie
+usuwanie wpłaty z poziomu wiersza to kolejne zadanie; ostatnia kolumna i menu w wierszu są
+pod nie przygotowane. Tak samo potwierdzenie **przed** zapisem przy zmianie liczby osób na
+karcie członka — dziś komunikat pojawia się po zapisie.

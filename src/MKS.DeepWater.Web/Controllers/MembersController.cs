@@ -24,7 +24,9 @@ public class MembersController : Controller
     public async Task<IActionResult> Index(string? search, MemberStatus? status, int? feeYear,
         bool showDeleted = false, CancellationToken ct = default)
     {
-        var year = feeYear ?? DateTime.Today.Year;
+        // Rok otwarty, nie rok z kalendarza - ta sama reguła co na ekranie wpłat.
+        var years = await _fees.GetFeeYearsAsync(ct);
+        var year = feeYear ?? await _fees.GetOpenFeeYearAsync(ct) ?? DateTime.Today.Year;
 
         // Usunięte rekordy są odfiltrowane globalnie - archiwum wymaga ich jawnego włączenia.
         var query = showDeleted
@@ -75,6 +77,7 @@ public class MembersController : Controller
             Search = search,
             Status = status,
             FeeYear = year,
+            AvailableYears = years,
             ShowDeleted = showDeleted,
             Items = items
         });

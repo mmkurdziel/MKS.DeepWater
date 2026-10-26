@@ -80,8 +80,10 @@ public static class DbInitializer
         string.IsNullOrWhiteSpace(configured) ? fallback : configured;
 
     /// <summary>
-    /// Dane demonstracyjne: stawka na rok bieżący, trzech członków, otwarty rok składkowy
-    /// i jedna wpłata częściowa. Dane są w całości wymyślone.
+    /// Dane demonstracyjne. Dobrane tak, żeby ekran rozliczenia składek pokazywał wszystkie
+    /// stany, na które trzeba umieć zareagować: brak wpłat, niedopłatę, wpłatę w ratach,
+    /// rozliczenie opłacone oraz rok archiwalny o innej stawce i innej liczbie osób.
+    /// Dane są w całości wymyślone.
     /// </summary>
     private static async Task SeedDemoMembersAsync(ApplicationDbContext db)
     {
@@ -91,13 +93,21 @@ public static class DbInitializer
         }
 
         var year = DateTime.Today.Year;
+        var previous = year - 1;
 
-        db.FeeRates.Add(new FeeRate
-        {
-            Year = year,
-            AmountPerPerson = 180m,
-            ResolutionReference = $"Uchwała nr 1/{year} Zgromadzenia Członków"
-        });
+        db.FeeRates.AddRange(
+            new FeeRate
+            {
+                Year = previous,
+                AmountPerPerson = 150m,
+                ResolutionReference = $"Uchwała nr 1/{previous} Zgromadzenia Członków"
+            },
+            new FeeRate
+            {
+                Year = year,
+                AmountPerPerson = 180m,
+                ResolutionReference = $"Uchwała nr 1/{year} Zgromadzenia Członków"
+            });
 
         db.Members.AddRange(
             new Member
@@ -138,28 +148,101 @@ public static class DbInitializer
                 HouseNumber = "22",
                 PostalCode = "84-200",
                 City = "Wejherowo"
+            },
+            new Member
+            {
+                MembershipNumber = "004",
+                FirstName = "Piotr",
+                LastName = "Zając",
+                PhoneNumber = "603700800",
+                Status = MemberStatus.Suspended,
+                PersonCount = 3m,
+                Street = "Sosnowa",
+                HouseNumber = "3",
+                PostalCode = "84-100",
+                City = "Puck"
             });
 
         await db.SaveChangesAsync();
 
-        // Rok otwieramy tą samą metodą, której używa aplikacja - dane startowe nie mogą
-        // powstawać inną ścieżką niż produkcyjna, bo wtedy niczego o niej nie dowodzą.
-        // Była członkini wymiaru nie dostaje: składki się jej już nie wymierza.
+        // Rok bieżący otwieramy tą samą metodą, której używa aplikacja - dane startowe nie
+        // mogą powstawać inną ścieżką niż produkcyjna, bo wtedy niczego o niej nie dowodzą.
+        // Była członkini wymiaru nie dostaje, zawieszony dostaje: zawieszenie wstrzymuje
+        // prawa, nie obowiązek składkowy.
         await new MembershipFeeService(db).OpenFeeYearAsync(year, CancellationToken.None);
 
-        var kowalska = await db.Members.FirstAsync(m => m.MembershipNumber == "001");
+        var anna = await db.Members.FirstAsync(m => m.MembershipNumber == "001");
+        var piotr = await db.Members.FirstAsync(m => m.MembershipNumber == "004");
 
-        // Wpłata częściowa: 180 zł przy kwocie docelowej 360 zł (2 osoby x 180 zł).
-        db.FeePayments.Add(new FeePayment
+        // Rok archiwalny zakładany wprost, z mniejszym gospodarstwem i niższą stawką -
+        // pokazuje, że zmiana liczby osób na karcie nie przepisuje historii. Przez serwis
+        // nie da się tego odtworzyć, bo on bierze dzisiejszą liczbę osób z karty.
+        db.MemberFeeYears.Add(new MemberFeeYear
         {
-            MemberId = kowalska.Id,
-            FeeYear = year,
-            PaymentDate = new DateOnly(year, 1, 20),
-            Amount = 180m,
-            Method = PaymentMethod.Transfer,
-            DocumentNumber = $"WB/1/{year}"
+            MemberId = anna.Id,
+            Year = previous,
+            PersonCount = 1m,
+            BaseFeeAmount = 150m
         });
 
+        await db.SaveChangesAsync();
+
+        db.FeePayments.AddRange(
+            // Anna, rok archiwalny: opłacone w całości (1 osoba x 150 zł).
+            new FeePayment
+            {
+                MemberId = anna.Id,
+                FeeYear = previous,
+                PaymentDate = new DateOnly(previous, 3, 12),
+                Amount = 150m,
+                Method = PaymentMethod.Transfer,
+                DocumentNumber = $"WB/7/{previous}"
+            },
+            // Anna, rok bieżący: trzy raty po 90 zł z 360 zł - niedopłata 90 zł.
+            new FeePayment
+            {
+                MemberId = anna.Id,
+                FeeYear = year,
+                PaymentDate = new DateOnly(year, 1, 20),
+                Amount = 90m,
+                Method = PaymentMethod.Transfer,
+                DocumentNumber = $"WB/1/{year}",
+                Notes = "Rata I"
+            },
+            new FeePayment
+            {
+                MemberId = anna.Id,
+                FeeYear = year,
+                PaymentDate = new DateOnly(year, 4, 18),
+                Amount = 90m,
+                Method = PaymentMethod.Transfer,
+                DocumentNumber = $"WB/12/{year}",
+                Notes = "Rata II"
+            },
+            new FeePayment
+            {
+                MemberId = anna.Id,
+                FeeYear = year,
+                PaymentDate = new DateOnly(year, 7, 9),
+                Amount = 90m,
+                Method = PaymentMethod.Cash,
+                DocumentNumber = $"KP/4/{year}",
+                Notes = "Rata III"
+            },
+            // Piotr: opłacone w całości jednym przelewem (3 osoby x 180 zł).
+            new FeePayment
+            {
+                MemberId = piotr.Id,
+                FeeYear = year,
+                PaymentDate = new DateOnly(year, 2, 3),
+                Amount = 540m,
+                Method = PaymentMethod.Transfer,
+                DocumentNumber = $"WB/5/{year}",
+                DeclaredPersonCount = 3m
+            });
+
+        // Marek świadomie bez ani jednej wpłaty - to jest ten wiersz, który ma się
+        // rzucać w oczy na ekranie rozliczenia.
         await db.SaveChangesAsync();
     }
 }

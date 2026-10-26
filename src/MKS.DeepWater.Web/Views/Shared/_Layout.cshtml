@@ -26,6 +26,9 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-controller="Members" asp-action="Index">Lista członków</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Fees" asp-action="Index">Wpłaty</a>
+                            </li>
                         }
                     </ul>
                     @if (User.Identity?.IsAuthenticated == true)

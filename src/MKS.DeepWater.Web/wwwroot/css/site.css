@@ -29,3 +29,26 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+/* --- Rozliczenie składek: wiersz członka rozwijany w szczegóły wpłat --- */
+
+.fee-row {
+  cursor: pointer;
+}
+
+.fee-row:hover {
+  filter: brightness(0.97);
+}
+
+.fee-chevron {
+  display: inline-block;
+  transition: transform .15s ease-in-out;
+}
+
+.fee-row-open .fee-chevron {
+  transform: rotate(90deg);
+}
+
+/* Wiersz techniczny trzymający panel szczegółów nie może dokładać własnej wysokości. */
+.fee-details > td {
+  padding: 0;
+}

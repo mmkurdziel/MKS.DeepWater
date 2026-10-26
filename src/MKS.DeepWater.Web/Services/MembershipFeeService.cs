@@ -55,6 +55,53 @@ public class MembershipFeeService
             .FirstOrDefaultAsync(ct);
 
     /// <summary>
+    /// Lata, dla których istnieje rozliczenie - do listy rozwijanej filtra, malejąco.
+    /// <para>
+    /// Liczone z <b>wymiarów</b>, a nie z wpłat. Rok dopiero otwarty, w którym nikt jeszcze
+    /// nie wpłacił, przy liczeniu z wpłat zniknąłby z filtra - a to jest ten rok, który
+    /// w styczniu interesuje najbardziej. Klucz obcy gwarantuje, że każda wpłata ma wymiar,
+    /// więc lata z wymiarów zawsze obejmują lata z wpłatami.
+    /// </para>
+    /// <para>
+    /// Otwarty rok jest dokładany nawet bez wymiarów - inaczej nie dałoby się wejść na ekran
+    /// roku, którego jeszcze nikt nie otworzył, i nacisnąć tam „otwórz rok".
+    /// </para>
+    /// </summary>
+    public async Task<IReadOnlyList<int>> GetFeeYearsAsync(CancellationToken ct)
+    {
+        var years = await _db.MemberFeeYears
+            .AsNoTracking()
+            .Select(y => y.Year)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var openYear = await GetOpenFeeYearAsync(ct);
+        if (openYear is not null && !years.Contains(openYear.Value))
+        {
+            years.Add(openYear.Value);
+        }
+
+        years.Sort((a, b) => b.CompareTo(a));
+        return years;
+    }
+
+    /// <summary>
+    /// Ilu członków z obowiązkiem składkowym nie ma wymiaru na wskazany rok - np. dopisanych
+    /// po jego otwarciu. Bez tej liczby taki członek znikałby z rozliczenia bez śladu.
+    /// </summary>
+    public Task<int> CountMissingDimensionsAsync(int year, CancellationToken ct) =>
+        _db.Members
+            .AsNoTracking()
+            .Where(m => MemberStatusExtensions.FeeOwing.Contains(m.Status))
+            .CountAsync(m => !_db.MemberFeeYears
+                .IgnoreQueryFilters()
+                .Any(y => y.MemberId == m.Id && y.Year == year), ct);
+
+    /// <summary>Czy na wskazany rok jest uchwalona stawka, czyli czy da się go otworzyć.</summary>
+    public Task<bool> HasRateAsync(int year, CancellationToken ct) =>
+        _db.FeeRates.AsNoTracking().AnyAsync(r => r.Year == year, ct);
+
+    /// <summary>
     /// Zakłada wymiar składki na wskazany rok każdemu członkowi, który jeszcze go nie ma:
     /// liczba osób przepisana z karty, stawka ze stawki rocznej. To jest moment, w którym
     /// liczba osób "wpisuje się pierwszy raz z karty członka".

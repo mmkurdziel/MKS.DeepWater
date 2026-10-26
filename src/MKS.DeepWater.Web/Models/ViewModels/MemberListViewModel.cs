@@ -7,6 +7,13 @@ public class MemberListViewModel
     public string? Search { get; set; }
     public MemberStatus? Status { get; set; }
     public int FeeYear { get; set; }
+
+    /// <summary>
+    /// Lata do listy rozwijanej. Wolne pole liczbowe pozwalało wpisać rok 1823 i dostać
+    /// pustą kolumnę wpłat bez żadnego komunikatu.
+    /// </summary>
+    public IReadOnlyList<int> AvailableYears { get; init; } = Array.Empty<int>();
+
     public bool ShowDeleted { get; set; }
     public IReadOnlyList<MemberListItem> Items { get; init; } = Array.Empty<MemberListItem>();
     public int TotalCount => Items.Count;

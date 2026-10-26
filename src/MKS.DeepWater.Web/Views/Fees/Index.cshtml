@@ -1,0 +1,302 @@
+@model FeeYearListViewModel
+@{
+    ViewData["Title"] = $"Wpłaty {Model.Year}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Wpłaty składek — @Model.Year</h1>
+    <span class="text-muted small">Członków w rozliczeniu: @Model.MemberCount</span>
+</div>
+
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @message
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
+    </div>
+}
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @error
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
+    </div>
+}
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-3">
+        <label class="form-label small text-muted" for="year">Rok składkowy</label>
+        <select id="year" name="year" class="form-select form-select-sm">
+            @foreach (var rok in Model.AvailableYears)
+            {
+                <option value="@rok" selected="@(Model.Year == rok)">@rok</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-4">
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="onlyOutstanding" name="onlyOutstanding"
+                   value="true" checked="@Model.OnlyOutstanding" />
+            <label class="form-check-label small" for="onlyOutstanding">
+                tylko zalegający (@Model.OutstandingCount)
+            </label>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">Pokaż</button>
+        @if (Model.OnlyOutstanding)
+        {
+            <a class="btn btn-sm btn-link" asp-action="Index" asp-route-year="@Model.Year">Wyczyść filtr</a>
+        }
+    </div>
+</form>
+
+@if (Model.MissingDimensionCount > 0)
+{
+    <div class="alert alert-warning d-flex justify-content-between align-items-center">
+        <div>
+            <strong>@Model.MissingDimensionCount</strong>
+            @(Model.MissingDimensionCount == 1 ? "członek nie ma" : "członków nie ma")
+            wymiaru składki na @Model.Year — nie widać ich w rozliczeniu.
+            @if (!Model.CanOpenYear)
+            {
+                <span class="d-block small mt-1">
+                    Najpierw trzeba uchwalić stawkę za osobę na ten rok.
+                </span>
+            }
+        </div>
+        @if (Model.CanOpenYear)
+        {
+            <form asp-action="OpenYear" method="post" class="ms-3">
+                <input type="hidden" name="year" value="@Model.Year" />
+                <input type="hidden" name="onlyOutstanding" value="@Model.OnlyOutstanding.ToString().ToLowerInvariant()" />
+                <button type="submit" class="btn btn-sm btn-warning text-nowrap">Otwórz rok @Model.Year</button>
+            </form>
+        }
+    </div>
+}
+
+@if (Model.IsEmpty)
+{
+    <div class="text-center text-muted py-5 border rounded bg-light">
+        <p class="mb-1">Rok @Model.Year nie ma jeszcze rozliczenia.</p>
+        <p class="small mb-0">
+            @if (Model.CanOpenYear)
+            {
+                <text>Otwórz rok, żeby wymierzyć składki członkom.</text>
+            }
+            else
+            {
+                <text>Najpierw trzeba uchwalić stawkę za osobę na ten rok.</text>
+            }
+        </p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle fee-table">
+            <thead>
+                <tr>
+                    <th style="width:2rem"><span class="visually-hidden">Rozwiń</span></th>
+                    <th>Nr</th>
+                    <th>Imię</th>
+                    <th>Nazwisko</th>
+                    <th class="text-end">Stawka</th>
+                    <th class="text-center">Osób</th>
+                    <th class="text-end">Kwota łącznie</th>
+                    <th class="text-end">Kwota aktualna</th>
+                    <th class="text-end">Pozostało</th>
+                    <th>Stan</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-4">
+                        Nikt nie zalega za @Model.Year.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var row in Model.Rows)
+                {
+                    var panelId = $"wplaty-{row.MemberId}";
+                    <tr class="@row.RowCss fee-row" data-fee-row
+                        role="button" aria-expanded="false" aria-controls="@panelId">
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-link p-0 text-decoration-none fee-toggle"
+                                    type="button" data-bs-toggle="collapse" data-bs-target="#@panelId"
+                                    aria-expanded="false" aria-controls="@panelId"
+                                    aria-label="Pokaż wpłaty: @row.FullName">
+                                <span class="fee-chevron">&#9656;</span>
+                            </button>
+                        </td>
+                        <td>@row.MembershipNumber</td>
+                        <td>@row.FirstName</td>
+                        <td>@row.LastName</td>
+                        <td class="text-end">@row.BaseFeeAmount.ToString("N2") zł</td>
+                        <td class="text-center">@row.PersonCount.ToString("0.##")</td>
+                        <td class="text-end fw-semibold">@row.TargetAmount.ToString("N2") zł</td>
+                        <td class="text-end">@row.PaidAmount.ToString("N2") zł</td>
+                        <td class="text-end @(row.IsOutstanding ? "text-danger fw-semibold" : null)">
+                            @row.Outstanding.ToString("N2") zł
+                        </td>
+                        <td>
+                            <span class="badge @row.StateBadgeCss">@row.StateLabel</span>
+                            @if (row.PaymentCount > 0)
+                            {
+                                <span class="text-muted small ms-1">
+                                    @row.PaymentCount @(row.PaymentCount == 1 ? "wpłata" : "wpłat")
+                                </span>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="fee-details">
+                        <td colspan="10" class="p-0 border-0">
+                            <div class="collapse" id="@panelId">
+                                <div class="p-3 bg-body-tertiary border-bottom">
+                                    @if (row.HasNoPayments)
+                                    {
+                                        <p class="mb-0 text-muted small">
+                                            Brak wpłat za @Model.Year. Do zapłaty
+                                            <strong>@row.TargetAmount.ToString("N2") zł</strong>
+                                            (@row.PersonCount.ToString("0.##") × @row.BaseFeeAmount.ToString("N2") zł).
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <table class="table table-sm mb-0 bg-white">
+                                            <thead>
+                                                <tr class="small text-muted">
+                                                    <th style="width:3rem">#</th>
+                                                    <th>Data wpłaty</th>
+                                                    <th class="text-end">Kwota</th>
+                                                    <th>Forma</th>
+                                                    <th>Nr dokumentu</th>
+                                                    <th>Źródło</th>
+                                                    <th>Uwagi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                            @{ var lp = 0; }
+                                            @foreach (var wplata in row.Payments)
+                                            {
+                                                lp++;
+                                                <tr>
+                                                    <td class="text-muted">@lp</td>
+                                                    <td>@wplata.PaymentDate.ToString("yyyy-MM-dd")</td>
+                                                    <td class="text-end">@wplata.Amount.ToString("N2") zł</td>
+                                                    <td class="small">@wplata.Method.Label()</td>
+                                                    <td class="small">@wplata.DocumentNumber</td>
+                                                    <td class="small">
+                                                        @if (wplata.FromBank)
+                                                        {
+                                                            <span class="badge text-bg-light border">@wplata.Source.Label()</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted">@wplata.Source.Label()</span>
+                                                        }
+                                                    </td>
+                                                    <td class="small text-muted">
+                                                        @wplata.Notes
+                                                        @if (wplata.FromBank)
+                                                        {
+                                                            <span class="d-block">
+                                                                @wplata.CounterpartyName
+                                                                @if (wplata.DeclaredPersonCount is not null)
+                                                                {
+                                                                    <text>— wg wpłacającego @wplata.DeclaredPersonCount.Value.ToString("0.##") os.</text>
+                                                                }
+                                                            </span>
+                                                            <span class="d-block fst-italic">@wplata.BankTitle</span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                            </tbody>
+                                            <tfoot>
+                                                <tr class="fw-semibold">
+                                                    <td colspan="2" class="text-end">Razem</td>
+                                                    <td class="text-end">@row.PaidAmount.ToString("N2") zł</td>
+                                                    <td colspan="4" class="small text-muted">
+                                                        z @row.TargetAmount.ToString("N2") zł
+                                                        @if (row.IsOutstanding)
+                                                        {
+                                                            <span class="text-danger">
+                                                                — brakuje @row.Outstanding.ToString("N2") zł
+                                                            </span>
+                                                        }
+                                                        else if (row.IsOverpaid)
+                                                        {
+                                                            <span class="text-info">
+                                                                — nadpłata @((-row.Outstanding).ToString("N2")) zł
+                                                            </span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+            <tfoot class="table-group-divider">
+                <tr class="fw-semibold">
+                    <td colspan="6" class="text-end">Razem za @Model.Year</td>
+                    <td class="text-end">@Model.TotalTarget.ToString("N2") zł</td>
+                    <td class="text-end">@Model.TotalPaid.ToString("N2") zł</td>
+                    <td class="text-end @(Model.TotalOutstanding > 0 ? "text-danger" : null)">
+                        @Model.TotalOutstanding.ToString("N2") zł
+                    </td>
+                    <td class="small text-muted">
+                        bez wpłat: @Model.NothingPaidCount
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <p class="small text-muted">
+        Wiersze oznaczone <span class="badge text-bg-danger">Brak wpłat</span> to członkowie,
+        którzy nie wpłacili nic za @Model.Year;
+        <span class="badge text-bg-warning">Niedopłata</span> — wpłacili, ale nie całość.
+        Kliknięcie w wiersz pokazuje poszczególne wpłaty z datami.
+    </p>
+}
+
+@section Scripts {
+    <script>
+        // Kliknięcie w dowolne miejsce wiersza rozwija jego wpłaty. Właściwym przełącznikiem
+        // jest przycisk w pierwszej kolumnie - dzięki temu działa też klawiatura i czytniki
+        // ekranu, a wiersz jest tylko wygodniejszym celem dla myszy.
+        document.querySelectorAll('tr[data-fee-row]').forEach(function (wiersz) {
+            var przycisk = wiersz.querySelector('.fee-toggle');
+            if (!przycisk) { return; }
+
+            wiersz.addEventListener('click', function (zdarzenie) {
+                // Klik w link, przycisk albo formularz w wierszu ma robić swoje, nie rozwijać.
+                if (zdarzenie.target.closest('a, button, form, input, label')) { return; }
+                przycisk.click();
+            });
+
+            var panel = document.querySelector(przycisk.getAttribute('data-bs-target'));
+            if (!panel) { return; }
+
+            panel.addEventListener('show.bs.collapse', function () {
+                wiersz.setAttribute('aria-expanded', 'true');
+                wiersz.classList.add('fee-row-open');
+            });
+            panel.addEventListener('hide.bs.collapse', function () {
+                wiersz.setAttribute('aria-expanded', 'false');
+                wiersz.classList.remove('fee-row-open');
+            });
+        });
+    </script>
+}

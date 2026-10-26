@@ -36,7 +36,16 @@
     </div>
     <div class="col-sm-2">
         <label class="form-label small text-muted" for="feeYear">Rok składkowy</label>
-        <input id="feeYear" name="feeYear" type="number" value="@Model.FeeYear" class="form-control form-control-sm" />
+        <select id="feeYear" name="feeYear" class="form-select form-select-sm">
+            @if (Model.AvailableYears.Count == 0)
+            {
+                <option value="@Model.FeeYear" selected>@Model.FeeYear</option>
+            }
+            @foreach (var rok in Model.AvailableYears)
+            {
+                <option value="@rok" selected="@(Model.FeeYear == rok)">@rok</option>
+            }
+        </select>
     </div>
     <div class="col-sm-3">
         <div class="form-check mb-2">
