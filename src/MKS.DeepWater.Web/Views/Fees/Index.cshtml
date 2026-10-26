@@ -42,8 +42,13 @@
                 tylko zalegający (@Model.OutstandingCount)
             </label>
         </div>
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="showDeleted" name="showDeleted"
+                   value="true" checked="@Model.ShowDeleted" />
+            <label class="form-check-label small" for="showDeleted">pokaż usunięte wpłaty</label>
+        </div>
         <button type="submit" class="btn btn-sm btn-primary">Pokaż</button>
-        @if (Model.OnlyOutstanding)
+        @if (Model.OnlyOutstanding || Model.ShowDeleted)
         {
             <a class="btn btn-sm btn-link" asp-action="Index" asp-route-year="@Model.Year">Wyczyść filtr</a>
         }
@@ -107,13 +112,14 @@ else
                     <th class="text-end">Kwota aktualna</th>
                     <th class="text-end">Pozostało</th>
                     <th>Stan</th>
+                    <th class="text-end"><span class="visually-hidden">Akcje</span></th>
                 </tr>
             </thead>
             <tbody>
             @if (Model.Rows.Count == 0)
             {
                 <tr>
-                    <td colspan="10" class="text-center text-muted py-4">
+                    <td colspan="11" class="text-center text-muted py-4">
                         Nikt nie zalega za @Model.Year.
                     </td>
                 </tr>
@@ -152,18 +158,28 @@ else
                                 </span>
                             }
                         </td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary py-0"
+                               asp-action="Create"
+                               asp-route-memberId="@row.MemberId"
+                               asp-route-year="@Model.Year">Dodaj wpłatę</a>
+                        </td>
                     </tr>
                     <tr class="fee-details">
-                        <td colspan="10" class="p-0 border-0">
+                        <td colspan="11" class="p-0 border-0">
                             <div class="collapse" id="@panelId">
                                 <div class="p-3 bg-body-tertiary border-bottom">
                                     @if (row.HasNoPayments)
                                     {
-                                        <p class="mb-0 text-muted small">
+                                        <p class="mb-2 text-muted small">
                                             Brak wpłat za @Model.Year. Do zapłaty
                                             <strong>@row.TargetAmount.ToString("N2") zł</strong>
                                             (@row.PersonCount.ToString("0.##") × @row.BaseFeeAmount.ToString("N2") zł).
                                         </p>
+                                        <a class="btn btn-sm btn-primary"
+                                           asp-action="Create"
+                                           asp-route-memberId="@row.MemberId"
+                                           asp-route-year="@Model.Year">Zapisz pierwszą wpłatę</a>
                                     }
                                     else
                                     {
@@ -177,6 +193,7 @@ else
                                                     <th>Nr dokumentu</th>
                                                     <th>Źródło</th>
                                                     <th>Uwagi</th>
+                                                    <th class="text-end"><span class="visually-hidden">Akcje</span></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -184,9 +201,15 @@ else
                                             @foreach (var wplata in row.Payments)
                                             {
                                                 lp++;
-                                                <tr>
-                                                    <td class="text-muted">@lp</td>
-                                                    <td>@wplata.PaymentDate.ToString("yyyy-MM-dd")</td>
+                                                <tr class="@(wplata.IsDeleted ? "table-secondary text-muted" : null)">
+                                                    <td class="text-muted">@(wplata.IsDeleted ? "—" : lp.ToString())</td>
+                                                    <td>
+                                                        @wplata.PaymentDate.ToString("yyyy-MM-dd")
+                                                        @if (wplata.IsDeleted)
+                                                        {
+                                                            <span class="badge text-bg-secondary ms-1">Usunięta</span>
+                                                        }
+                                                    </td>
                                                     <td class="text-end">@wplata.Amount.ToString("N2") zł</td>
                                                     <td class="small">@wplata.Method.Label()</td>
                                                     <td class="small">@wplata.DocumentNumber</td>
@@ -214,6 +237,22 @@ else
                                                             <span class="d-block fst-italic">@wplata.BankTitle</span>
                                                         }
                                                     </td>
+                                                    <td class="text-end text-nowrap">
+                                                        @if (wplata.IsDeleted)
+                                                        {
+                                                            <form asp-action="Restore" asp-route-id="@wplata.Id" method="post" class="d-inline">
+                                                                <button type="submit" class="btn btn-sm btn-link p-0">Przywróć</button>
+                                                            </form>
+                                                        }
+                                                        else
+                                                        {
+                                                            <a class="btn btn-sm btn-link p-0 me-2"
+                                                               asp-action="Edit" asp-route-id="@wplata.Id">Edytuj</a>
+                                                            <form asp-action="Delete" asp-route-id="@wplata.Id" method="post" class="d-inline">
+                                                                <button type="submit" class="btn btn-sm btn-link p-0 text-danger">Usuń</button>
+                                                            </form>
+                                                        }
+                                                    </td>
                                                 </tr>
                                             }
                                             </tbody>
@@ -221,7 +260,7 @@ else
                                                 <tr class="fw-semibold">
                                                     <td colspan="2" class="text-end">Razem</td>
                                                     <td class="text-end">@row.PaidAmount.ToString("N2") zł</td>
-                                                    <td colspan="4" class="small text-muted">
+                                                    <td colspan="5" class="small text-muted">
                                                         z @row.TargetAmount.ToString("N2") zł
                                                         @if (row.IsOutstanding)
                                                         {
@@ -239,6 +278,10 @@ else
                                                 </tr>
                                             </tfoot>
                                         </table>
+                                        <a class="btn btn-sm btn-outline-primary mt-2"
+                                           asp-action="Create"
+                                           asp-route-memberId="@row.MemberId"
+                                           asp-route-year="@Model.Year">Dodaj kolejną wpłatę</a>
                                     }
                                 </div>
                             </div>
@@ -255,7 +298,7 @@ else
                     <td class="text-end @(Model.TotalOutstanding > 0 ? "text-danger" : null)">
                         @Model.TotalOutstanding.ToString("N2") zł
                     </td>
-                    <td class="small text-muted">
+                    <td colspan="2" class="small text-muted">
                         bez wpłat: @Model.NothingPaidCount
                     </td>
                 </tr>
@@ -267,7 +310,9 @@ else
         Wiersze oznaczone <span class="badge text-bg-danger">Brak wpłat</span> to członkowie,
         którzy nie wpłacili nic za @Model.Year;
         <span class="badge text-bg-warning">Niedopłata</span> — wpłacili, ale nie całość.
-        Kliknięcie w wiersz pokazuje poszczególne wpłaty z datami.
+        Kliknięcie w wiersz pokazuje poszczególne wpłaty z datami — stamtąd można je
+        edytować i usuwać. Usunięcie jest miękkie: wpłata zostaje w bazie i wraca
+        po zaznaczeniu „pokaż usunięte wpłaty”.
     </p>
 }
 

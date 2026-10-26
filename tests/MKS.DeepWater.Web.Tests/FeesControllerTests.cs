@@ -359,7 +359,8 @@ public class FeesControllerTests
         await source.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => controller.Index(year: null, onlyOutstanding: false, ct: source.Token));
+            () => controller.Index(year: null, onlyOutstanding: false, showDeleted: false,
+                ct: source.Token));
     }
 
     [Fact]
@@ -438,12 +439,13 @@ public class FeesControllerTests
     }
 
     private static async Task<FeeYearListViewModel> IndexAsync(TestDb db, int? year,
-        bool onlyOutstanding = false)
+        bool onlyOutstanding = false, bool showDeleted = false)
     {
         await using var context = db.NewContext();
         var controller = new FeesController(context, new MembershipFeeService(context));
 
-        var result = await controller.Index(year, onlyOutstanding, CancellationToken.None);
+        var result = await controller.Index(year, onlyOutstanding, showDeleted,
+            CancellationToken.None);
 
         return Assert.IsType<FeeYearListViewModel>(Assert.IsType<ViewResult>(result).Model);
     }

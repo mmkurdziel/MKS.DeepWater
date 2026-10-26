@@ -1,0 +1,121 @@
+@model FeePaymentFormViewModel
+
+<input type="hidden" asp-for="Id" />
+<input type="hidden" asp-for="MemberId" />
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="row g-3">
+            <div class="col-sm-4">
+                <label asp-for="FeeYear" class="form-label"></label>
+                @if (Model.AvailableYears.Count == 0)
+                {
+                    <input asp-for="FeeYear" class="form-control" readonly />
+                }
+                else
+                {
+                    <select asp-for="FeeYear" class="form-select">
+                        @foreach (var rok in Model.AvailableYears)
+                        {
+                            <option value="@rok" selected="@(Model.FeeYear == rok)">@rok</option>
+                        }
+                    </select>
+                }
+                <span asp-validation-for="FeeYear" class="text-danger small"></span>
+                <span class="form-text small">Tylko lata otwarte dla tego członka.</span>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="PaymentDate" class="form-label"></label>
+                <input asp-for="PaymentDate" class="form-control" type="date" />
+                <span asp-validation-for="PaymentDate" class="text-danger small"></span>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="Amount" class="form-label"></label>
+                <div class="input-group">
+                    <input asp-for="Amount" class="form-control" type="number" step="0.01" min="0.01" />
+                    <span class="input-group-text">zł</span>
+                </div>
+                <span asp-validation-for="Amount" class="text-danger small"></span>
+            </div>
+
+            <div class="col-sm-4">
+                <label asp-for="Method" class="form-label"></label>
+                <select asp-for="Method" class="form-select">
+                    @foreach (var forma in Enum.GetValues<PaymentMethod>())
+                    {
+                        <option value="@((int)forma)" selected="@(Model.Method == forma)">@forma.Label()</option>
+                    }
+                </select>
+                <span asp-validation-for="Method" class="text-danger small"></span>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="DocumentNumber" class="form-label"></label>
+                <input asp-for="DocumentNumber" class="form-control" placeholder="np. WB/12/@Model.FeeYear" />
+                <span asp-validation-for="DocumentNumber" class="text-danger small"></span>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="DeclaredPersonCount" class="form-label"></label>
+                <input asp-for="DeclaredPersonCount" class="form-control" type="number" step="0.01" min="0" />
+                <span asp-validation-for="DeclaredPersonCount" class="text-danger small"></span>
+                <span class="form-text small">Opcjonalne — co podał wpłacający.</span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Notes" class="form-label"></label>
+                <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+                <span asp-validation-for="Notes" class="text-danger small"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card bg-body-tertiary">
+            <div class="card-body">
+                <h2 class="h6 text-muted mb-3">Rozliczenie @Model.FeeYear</h2>
+                <dl class="row mb-0 small">
+                    <dt class="col-6">Członek</dt>
+                    <dd class="col-6">@Model.MemberName <span class="text-muted">(@Model.MembershipNumber)</span></dd>
+
+                    <dt class="col-6">Stawka za osobę</dt>
+                    <dd class="col-6">@Model.BaseFeeAmount.ToString("N2") zł</dd>
+
+                    <dt class="col-6">Osób</dt>
+                    <dd class="col-6">@Model.PersonCount.ToString("0.##")</dd>
+
+                    <dt class="col-6">Kwota łącznie</dt>
+                    <dd class="col-6 fw-semibold">@Model.TargetAmount.ToString("N2") zł</dd>
+
+                    <dt class="col-6">Wpłacono @(Model.IsNew ? "" : "(bez tej wpłaty)")</dt>
+                    <dd class="col-6">@Model.AlreadyPaid.ToString("N2") zł</dd>
+
+                    <dt class="col-6">Pozostaje</dt>
+                    <dd class="col-6 @(Model.OutstandingBefore > 0 ? "text-danger fw-semibold" : null)">
+                        @Model.OutstandingBefore.ToString("N2") zł
+                    </dd>
+                </dl>
+                <p class="small text-muted mt-3 mb-0">
+                    Kwota wpłaty nie musi się zgadzać z kwotą docelową — raty, dopłaty
+                    i zaległości wchodzą bez przeszkód.
+                </p>
+            </div>
+        </div>
+
+        @if (Model.FromBank)
+        {
+            <div class="alert alert-info small mt-3 mb-0">
+                <strong>Wpłata z importu wyciągu.</strong>
+                Ręczna zmiana rozjedzie ją z tym, co przyszło z banku.
+                @if (!string.IsNullOrWhiteSpace(Model.BankTitle))
+                {
+                    <span class="d-block fst-italic mt-1">@Model.BankTitle</span>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary">@(Model.IsNew ? "Zapisz wpłatę" : "Zapisz zmiany")</button>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-year="@Model.FeeYear">Anuluj</a>
+</div>

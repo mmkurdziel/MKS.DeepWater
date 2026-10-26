@@ -21,6 +21,9 @@ public class FeeYearListViewModel
     /// <summary>Czy pokazywać wyłącznie członków z zaległością.</summary>
     public bool OnlyOutstanding { get; init; }
 
+    /// <summary>Czy w szczegółach wiersza pokazywać także wpłaty usunięte miękko.</summary>
+    public bool ShowDeleted { get; init; }
+
     /// <summary>Wiersze po zastosowaniu filtra - to, co widać w tabeli.</summary>
     public IReadOnlyList<FeeYearRow> Rows { get; init; } = Array.Empty<FeeYearRow>();
 
@@ -74,7 +77,8 @@ public class FeeYearRow
 
     public List<FeePaymentRow> Payments { get; init; } = new();
 
-    public int PaymentCount => Payments.Count;
+    /// <summary>Liczba wpłat, które realnie się liczą - usunięte miękko nie.</summary>
+    public int PaymentCount => Payments.Count(p => !p.IsDeleted);
 
     public bool HasNoPayments => PaymentCount == 0;
 
@@ -127,6 +131,10 @@ public class FeePaymentRow
 
     public string? CounterpartyName { get; init; }
     public string? BankTitle { get; init; }
+
+    public DateTimeOffset? DeletedAt { get; init; }
+
+    public bool IsDeleted => DeletedAt is not null;
 
     public bool FromBank => Source == PaymentSource.BankCsv;
 }

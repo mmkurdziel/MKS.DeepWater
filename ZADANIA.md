@@ -81,7 +81,7 @@ Numeracja ciągnie się dalej, żeby nie mieszać dwóch list.
 | # | Zadanie | Status |
 |---|---|---|
 | 14 | Składki: wymiar roczny i liczba osób | 🔎 W przeglądzie |
-| 15 | Składki: ekran rozliczenia roku | 🔎 W przeglądzie |
+| 15 | Składki: ekran rozliczenia roku i formularz wpłaty | 🔎 W przeglądzie |
 
 Status `🔎 W przeglądzie` oznacza: kod gotowy, testy zielone, gałąź czeka na przegląd
 właściciela repozytorium. Zgodnie z punktem 3 „Jak korzystać z tego pliku" to **nie** jest
@@ -817,12 +817,13 @@ Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indek
 
 ---
 
-### Zadanie 15 — Składki: ekran rozliczenia roku
+### Zadanie 15 — Składki: ekran rozliczenia roku i formularz wpłaty
 
 **Status:** 🔎 W przeglądzie (gałąź `zadanie-15-ekran-wplat`)
 
 **Cel.** Jeden ekran, na którym widać kto ile wpłacił za wybrany rok, a przede wszystkim
-**kto nie wpłacił nic**. Zadanie 14 dało schemat; tu powstaje widok.
+**kto nie wpłacił nic** — oraz formularz, którym wpłatę da się wpisać, poprawić i wycofać.
+Zadanie 14 dało schemat; tu powstaje widok i ewidencja.
 
 **Ustalenia podjęte przy analizie**
 
@@ -851,7 +852,11 @@ Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indek
 
 **Zakres**
 
-- `FeesController` — `Index` (filtr roku, filtr zalegających) i `OpenYear` (POST).
+- `FeesController` — `Index` (filtr roku, filtr zalegających, pokaż usunięte),
+  `OpenYear`, oraz ewidencja wpłat: `Create`, `Edit`, `Delete`, `Restore`.
+- `FeePaymentFormViewModel` + `Views/Fees/_PaymentForm.cshtml`, `Create.cshtml`, `Edit.cshtml`
+  — formularz wpłaty z kontekstem rozliczenia (stawka, osoby, kwota docelowa, ile już
+  wpłacono bez tej pozycji, ile pozostaje).
 - `FeeYearListViewModel`, `FeeYearRow`, `FeePaymentRow` — stany wiersza i klasy wyróżnienia
   w modelu widoku, nie w Razorze.
 - `Views/Fees/Index.cshtml` — tabela z wierszami rozwijanymi przez Bootstrap `collapse`,
@@ -864,6 +869,26 @@ Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indek
   rok domyślny ujednolicony z ekranem wpłat. Wcześniej dało się wpisać rok 1823 i dostać
   pustą kolumnę wpłat bez żadnego komunikatu.
 - Dane startowe rozbudowane tak, żeby pokazywały wszystkie stany ekranu.
+
+**Reguły formularza wpłaty**
+
+- Rok i członek sprawdzane **po stronie serwera**, nie na podstawie tego, co przyszło
+  z formularza. Rok bez wymiaru daje **błąd walidacji z czytelnym komunikatem**, a nie
+  wyjątek z klucza obcego.
+- Lista lat w formularzu zawiera wyłącznie lata, które **ten członek** ma otwarte.
+- Wpłaty na lata wcześniejsze wolno dodawać i poprawiać — guard zamkniętego roku pilnuje
+  wymiaru, nie wpłat.
+- Kwota **bez** powiązania walidacyjnego z kwotą docelową: raty, dopłaty i zaległości nie są
+  wielokrotnością stawki.
+- Data wpłaty nie może być z przyszłości — łapie literówki w roku.
+- Usuwanie jest **miękkie**; usunięta wpłata wypada z sumy, zostaje w bazie i wraca
+  przyciskiem „Przywróć" po zaznaczeniu „pokaż usunięte wpłaty".
+- Tryb „pokaż usunięte" odsłania usunięte **wpłaty**, nie usuniętych członków. Filtry globalne
+  działają na wszystko naraz, więc zapytanie idzie przez `IgnoreQueryFilters()` z jawnymi
+  warunkami na członka i wymiar.
+- Suma wpłat **nigdy** nie wlicza usuniętych — niezależnie od tego, czy są pokazywane.
+- Wpłata z importu wyciągu jest na formularzu oznaczona ostrzeżeniem: ręczna zmiana
+  rozjedzie ją z tym, co przyszło z banku.
 
 **Jedno zapytanie na ekran**
 
@@ -880,7 +905,7 @@ i tak jest pobierana — więc dwa podzapytania zniknęły.
 Filtr „tylko zalegający" działa po materializacji: w SQL-u wymagałby powtórzenia podzapytania
 o sumę wpłat, a lista liczy dziesiątki wierszy.
 
-**Testy jednostkowe** — 100/100 zielone (było 78, doszło 22)
+**Testy jednostkowe** — 119/119 zielone (było 78, doszło 41)
 
 - rok domyślny to otwarty rok składkowy; wybrany rok ma pierwszeństwo;
 - filtr pokazuje wszystkie lata malejąco; **rok bez ani jednej wpłaty jest w filtrze**;
@@ -897,19 +922,40 @@ o sumę wpłat, a lista liczy dziesiątki wierszy.
 - `Kazda_akcja_async_ma_parametr_CancellationToken` i test anulowania;
 - `Kazda_akcja_POST_ma_ValidateAntiForgeryToken` — nowa straż refleksyjna.
 
+Formularz wpłaty:
+
+- zapisana wpłata wchodzi do rozliczenia, ma źródło `Manual` i autora w audycie;
+- wpłata na rok wcześniejszy przechodzi;
+- **rok bez wymiaru daje błąd walidacji, nie wyjątek** — i nic nie trafia do bazy;
+- data z przyszłości odrzucona; wejście na formularz dla roku bez wymiaru wraca na listę
+  z komunikatem;
+- formularz pokazuje wymiar roku i dotychczasowe wpłaty **z bazy**, nie z formularza;
+- kwota ≤ 0 i ujemna deklaracja liczby osób odrzucone przez atrybuty walidacji;
+- edycja zmienia kwotę i datę oraz stempluje autora zmiany; edycja na rok bez wymiaru
+  odrzucona; nieistniejąca wpłata → `NotFound`; niezgodne `id` → `BadRequest`;
+- usunięta wpłata wypada z sumy, zostaje w bazie i ma autora usunięcia; przywrócona wraca
+  do sumy; przywracanie nieusuniętej → `NotFound`;
+- tryb „pokaż usunięte" odsłania wpłatę, ale **nie wlicza jej do sumy**, i **nie odsłania
+  usuniętych członków**.
+
 **Ukończone, gdy**
 
 - [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
-- [x] `dotnet test` — 100/100 zielone
+- [x] `dotnet test` — 119/119 zielone
 - [x] ekran sprawdzony na działającej aplikacji: trzy stany wyróżnienia, rozwijane raty,
       filtr zalegających, rok archiwalny ze stawką historyczną
+- [x] formularz sprawdzony po HTTP: zapis wpłaty przesuwa członka z „Brak wpłat" na
+      „Niedopłatę" i przelicza sumy; rok bez wymiaru odbity komunikatem walidacji;
+      `POST` bez tokenu antyforgery odrzucony kodem 400
 - [ ] przegląd kodu przez właściciela repozytorium
 - [ ] scalenie do `main`
 
 **Poza zakresem — zostaje do zrobienia**
 
-Formularza wpłaty nadal **nie ma**: wpłaty powstają tylko w danych startowych i przez
-przyszły import. Ekran jest na dziś wyłącznie do oglądania. Dodawanie, edycja i miękkie
-usuwanie wpłaty z poziomu wiersza to kolejne zadanie; ostatnia kolumna i menu w wierszu są
-pod nie przygotowane. Tak samo potwierdzenie **przed** zapisem przy zmianie liczby osób na
-karcie członka — dziś komunikat pojawia się po zapisie.
+- **Import wyciągu bankowego.** Kolumny pochodzenia i deduplikacja haszem wiersza są
+  w `FeePayment` od zadania 14; brakuje parsera CSV, dopasowywania wpłat do członków
+  i tabeli pośredniej na wiersze niedopasowane.
+- **Potwierdzenie przed zapisem** przy zmianie liczby osób na karcie członka — dziś
+  komunikat pojawia się po zapisie.
+- **Raport zaległości** jako osobny wydruk/eksport; dziś zaległości widać na ekranie,
+  ale nie da się ich wyeksportować.
