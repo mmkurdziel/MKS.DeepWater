@@ -28,32 +28,59 @@ Przy pierwszym starcie aplikacja sama:
 
 ### Konto startowe (SeedAdmin)
 
-Dane konta startowego **nie są trzymane w repozytorium**. Hasło trzeba podać przed pierwszym
-uruchomieniem – gdy konta jeszcze nie ma, a `SeedAdmin:Password` nie jest ustawione, aplikacja
-przerywa start z komunikatem, jak je ustawić. Kolejne starty hasła już nie wymagają (konto
-istnieje), więc usunięcie sekretu nie wywraca działającej instancji.
+#### Development – hasło na sztywno
 
-Lokalnie – user-secrets (ładowane tylko w środowisku `Development`):
+W środowisku `Development` login i hasło konta startowego są wpisane wprost
+w `appsettings.Development.json`:
+
+| | |
+|---|---|
+| login | `admin` |
+| hasło | `Admin123!` |
+
+To jest **świadoma decyzja na czas budowy projektu**: aplikacja nie jest nigdzie wystawiona,
+a stałe hasło oszczędza zabawy z sekretami przy każdym odtworzeniu bazy. Plik ładuje się
+wyłącznie przy `ASPNETCORE_ENVIRONMENT=Development`, więc na produkcji nie obowiązuje.
+Przed pierwszym wystawieniem aplikacji na świat trzeba ten blok z pliku usunąć.
+
+#### Produkcja – sekret poza repozytorium
+
+Poza `Development` dane konta startowego **nie są trzymane w repozytorium**. Hasło trzeba
+podać przed pierwszym uruchomieniem – gdy konta jeszcze nie ma, a `SeedAdmin:Password` nie
+jest ustawione, aplikacja przerywa start z komunikatem, jak je ustawić. Kolejne starty hasła
+już nie wymagają (konto istnieje), więc usunięcie sekretu nie wywraca działającej instancji.
+
+Na serwerze – zmienne środowiskowe: `SeedAdmin__UserName`, `SeedAdmin__Password`,
+`SeedAdmin__Email`. Lokalnie, gdyby trzeba było nadpisać wartość z pliku – user-secrets
+(ładowane tylko w `Development`, mają pierwszeństwo przed `appsettings.Development.json`):
 
 ```bash
 cd src/MKS.DeepWater.Web
-dotnet user-secrets set "SeedAdmin:UserName" "admin"
 dotnet user-secrets set "SeedAdmin:Password" "<haslo>"
-dotnet user-secrets set "SeedAdmin:Email" "admin@localhost"
 ```
-
-Na serwerze – zmienne środowiskowe: `SeedAdmin__UserName`, `SeedAdmin__Password`,
-`SeedAdmin__Email`.
 
 Hasło musi spełniać politykę Identity z `Program.cs`: min. 8 znaków, wielka i mała litera,
 cyfra, znak specjalny, min. 4 różne znaki. Polityka jest sprawdzana przy zakładaniu konta
 i przy zmianie hasła – jej zaostrzenie **nie unieważnia haseł już zapisanych w bazie**.
 
-Konto zakładane jest tylko wtedy, gdy nie istnieje, więc zmiana `SeedAdmin:Password` nie
-podmienia hasła istniejącemu kontu. Aplikacja nie ma jeszcze ekranu zmiany hasła
-(patrz „Kolejne kroki”), dlatego jedyny sposób wymiany hasła konta startowego to usunięcie
-plików `App_Data/deepwater.db*` i odtworzenie bazy od nowa – razem z danymi. Bazę założoną
-starym, słabym hasłem trzeba odtworzyć ręcznie.
+#### Wymiana hasła istniejącemu kontu
+
+Konto zakładane jest tylko wtedy, gdy nie istnieje, więc sama zmiana `SeedAdmin:Password`
+**nie** podmienia hasła kontu, które już jest w bazie. Aplikacja nie ma jeszcze ekranu zmiany
+hasła (patrz „Kolejne kroki”), więc na dziś zostaje odtworzenie bazy od nowa:
+
+```bash
+rm src/MKS.DeepWater.Web/App_Data/deepwater.db*
+dotnet run --project src/MKS.DeepWater.Web
+```
+
+Baza wstaje pusta, z danymi demonstracyjnymi i hasłem z konfiguracji. **Kasuje to wszystkie
+dane** – na etapie budowy projektu nie ma czego żałować, później będzie.
+
+To nie jest jedyny technicznie możliwy sposób: `UserManager.RemovePasswordAsync` +
+`AddPasswordAsync` podmienia hasło bez ruszania danych i przy okazji odświeża znacznik
+bezpieczeństwa, unieważniając stare sesje. Brakuje tylko miejsca, z którego dałoby się to
+wywołać – stąd pozycja „zmiana własnego hasła” w kolejnych krokach.
 
 ## Struktura projektu
 
