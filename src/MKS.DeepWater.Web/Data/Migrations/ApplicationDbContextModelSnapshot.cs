@@ -93,7 +93,43 @@ namespace MKS.DeepWater.Web.Data.Migrations
                     b.Property<double>("Amount")
                         .HasColumnType("REAL");
 
+                    b.Property<DateOnly?>("BankBookingDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("BankOperationDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BankRowHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BankTitle")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CounterpartyAccount")
+                        .HasMaxLength(34)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CounterpartyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("DeclaredPersonCount")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DocumentNumber")
@@ -102,6 +138,9 @@ namespace MKS.DeepWater.Web.Data.Migrations
 
                     b.Property<int>("FeeYear")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("ImportedAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("MemberId")
                         .HasColumnType("INTEGER");
@@ -116,7 +155,23 @@ namespace MKS.DeepWater.Web.Data.Migrations
                     b.Property<DateOnly>("PaymentDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("BankRowHash")
+                        .IsUnique()
+                        .HasFilter("\"BankRowHash\" IS NOT NULL");
+
+                    b.HasIndex("DeletedAt");
 
                     b.HasIndex("MemberId", "FeeYear");
 
@@ -129,7 +184,7 @@ namespace MKS.DeepWater.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<double>("AmountPerShare")
+                    b.Property<double>("AmountPerPerson")
                         .HasColumnType("REAL");
 
                     b.Property<string>("ResolutionReference")
@@ -158,6 +213,10 @@ namespace MKS.DeepWater.Web.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
@@ -190,6 +249,9 @@ namespace MKS.DeepWater.Web.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<double>("PersonCount")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
@@ -197,9 +259,6 @@ namespace MKS.DeepWater.Web.Data.Migrations
                     b.Property<string>("PostalCode")
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
-
-                    b.Property<int>("SharesCount")
-                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
@@ -211,6 +270,10 @@ namespace MKS.DeepWater.Web.Data.Migrations
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeletedAt");
@@ -220,7 +283,63 @@ namespace MKS.DeepWater.Web.Data.Migrations
 
                     b.HasIndex("LastName", "FirstName");
 
-                    b.ToTable("Members");
+                    b.ToTable("Members", t =>
+                        {
+                            t.HasCheckConstraint("CK_Members_PersonCount", "\"PersonCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MKS.DeepWater.Web.Models.Domain.MemberFeeYear", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("BaseFeeAmount")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("PersonCount")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.HasIndex("Year");
+
+                    b.ToTable("MemberFeeYears", t =>
+                        {
+                            t.HasCheckConstraint("CK_MemberFeeYears_BaseFeeAmount", "\"BaseFeeAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_MemberFeeYears_PersonCount", "\"PersonCount\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -359,6 +478,26 @@ namespace MKS.DeepWater.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MKS.DeepWater.Web.Models.Domain.MemberFeeYear", "FeeYearDimension")
+                        .WithMany("Payments")
+                        .HasForeignKey("MemberId", "FeeYear")
+                        .HasPrincipalKey("MemberId", "Year")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FeeYearDimension");
+
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("MKS.DeepWater.Web.Models.Domain.MemberFeeYear", b =>
+                {
+                    b.HasOne("MKS.DeepWater.Web.Models.Domain.Member", "Member")
+                        .WithMany("FeeYears")
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Member");
                 });
 
@@ -414,6 +553,13 @@ namespace MKS.DeepWater.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("MKS.DeepWater.Web.Models.Domain.Member", b =>
+                {
+                    b.Navigation("FeeYears");
+
+                    b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("MKS.DeepWater.Web.Models.Domain.MemberFeeYear", b =>
                 {
                     b.Navigation("Payments");
                 });

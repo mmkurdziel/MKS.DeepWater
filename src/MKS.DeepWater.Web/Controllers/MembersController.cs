@@ -1,6 +1,7 @@
 using MKS.DeepWater.Web.Data;
 using MKS.DeepWater.Web.Models.Domain;
 using MKS.DeepWater.Web.Models.ViewModels;
+using MKS.DeepWater.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -12,10 +13,12 @@ namespace MKS.DeepWater.Web.Controllers;
 public class MembersController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly MembershipFeeService _fees;
 
-    public MembersController(ApplicationDbContext db)
+    public MembersController(ApplicationDbContext db, MembershipFeeService fees)
     {
         _db = db;
+        _fees = fees;
     }
 
     public async Task<IActionResult> Index(string? search, MemberStatus? status, int? feeYear,
@@ -55,9 +58,13 @@ public class MembersController : Controller
                 PostalCode = m.PostalCode,
                 City = m.City,
                 Status = m.Status,
-                SharesCount = m.SharesCount,
+                PersonCount = m.PersonCount,
+                // Warunek na DeletedAt jest tu powtórzony świadomie: przy showDeleted
+                // zapytanie idzie przez IgnoreQueryFilters(), które zdejmuje filtry
+                // wszystkim encjom w zapytaniu - bez tego suma wliczałaby wpłaty
+                // usunięte miękko.
                 PaidInSelectedYear = m.Payments
-                    .Where(p => p.FeeYear == year)
+                    .Where(p => p.FeeYear == year && p.DeletedAt == null)
                     .Sum(p => p.Amount),
                 DeletedAt = m.DeletedAt
             })
@@ -139,14 +146,22 @@ public class MembersController : Controller
         }
 
         Apply(form, member);
-        member.UpdatedAt = DateTimeOffset.UtcNow;
+
+        // Zmiana liczby osób schodzi na wymiar otwartego roku, nigdy na lata wcześniejsze.
+        // Zapis idzie jedną transakcją razem z edycją członka.
+        var sync = await _fees.SyncOpenYearPersonCountAsync(member, ct);
 
         if (!await TrySaveAsync(ct))
         {
             return View(form);
         }
 
-        TempData["Message"] = $"Zapisano zmiany dla {member.FullName}.";
+        TempData["Message"] = sync is null
+            ? $"Zapisano zmiany dla {member.FullName}."
+            : $"Zapisano zmiany dla {member.FullName}. Liczba osób za {sync.Year} zmieniona " +
+              $"z {sync.PersonCountBefore:0.##} na {sync.PersonCountAfter:0.##}, kwota docelowa " +
+              $"z {sync.TargetBefore:N2} zł na {sync.TargetAfter:N2} zł. " +
+              "Lata wcześniejsze pozostały bez zmian.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -170,8 +185,8 @@ public class MembersController : Controller
             return NotFound();
         }
 
+        // Autora usunięcia stempluje ApplicationDbContext - tutaj tylko znacznik.
         member.DeletedAt = DateTimeOffset.UtcNow;
-        member.DeletedBy = User.Identity?.Name;
         await _db.SaveChangesAsync(ct);
 
         TempData["Message"] =
@@ -194,8 +209,6 @@ public class MembersController : Controller
         }
 
         member.DeletedAt = null;
-        member.DeletedBy = null;
-        member.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
         TempData["Message"] = $"Przywrócono członka {member.FullName}.";
@@ -271,7 +284,7 @@ public class MembersController : Controller
         LastName = member.LastName,
         PhoneNumber = member.PhoneNumber,
         Status = member.Status,
-        SharesCount = member.SharesCount,
+        PersonCount = member.PersonCount,
         Notes = member.Notes,
         Street = member.Street,
         HouseNumber = member.HouseNumber,
@@ -286,7 +299,7 @@ public class MembersController : Controller
         member.LastName = form.LastName.Trim();
         member.PhoneNumber = Trimmed(form.PhoneNumber);
         member.Status = form.Status;
-        member.SharesCount = form.SharesCount;
+        member.PersonCount = form.PersonCount;
         member.Notes = Trimmed(form.Notes);
         member.Street = Trimmed(form.Street);
         member.HouseNumber = Trimmed(form.HouseNumber);

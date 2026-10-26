@@ -1,6 +1,7 @@
 using System.Reflection;
 using MKS.DeepWater.Web.Controllers;
 using MKS.DeepWater.Web.Models.Domain;
+using MKS.DeepWater.Web.Services;
 
 namespace MKS.DeepWater.Web.Tests;
 
@@ -15,7 +16,7 @@ public class MembersControllerCancellationTests
     public async Task Index_przerywa_sie_na_anulowanym_tokenie()
     {
         using var db = TestDb.Create();
-        var controller = new MembersController(db.Context);
+        var controller = new MembersController(db.Context, new MembershipFeeService(db.Context));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => controller.Index(search: null, status: null, feeYear: null,
@@ -26,7 +27,7 @@ public class MembersControllerCancellationTests
     public async Task Edit_przerywa_sie_na_anulowanym_tokenie()
     {
         using var db = TestDb.Create();
-        var controller = new MembersController(db.Context);
+        var controller = new MembersController(db.Context, new MembershipFeeService(db.Context));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => controller.Edit(id: 1, ct: Cancelled()));
@@ -36,7 +37,7 @@ public class MembersControllerCancellationTests
     public async Task Delete_przerywa_sie_na_anulowanym_tokenie()
     {
         using var db = TestDb.Create();
-        var controller = new MembersController(db.Context);
+        var controller = new MembersController(db.Context, new MembershipFeeService(db.Context));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => controller.Delete(id: 1, ct: Cancelled()));
@@ -58,7 +59,7 @@ public class MembersControllerCancellationTests
         });
         await db.Context.SaveChangesAsync(CancellationToken.None);
 
-        var controller = new MembersController(db.Context);
+        var controller = new MembersController(db.Context, new MembershipFeeService(db.Context));
 
         var result = await controller.Index(search: null, status: null, feeYear: null,
                                             showDeleted: false, ct: CancellationToken.None);

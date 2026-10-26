@@ -1,5 +1,6 @@
 using MKS.DeepWater.Web.Controllers;
 using MKS.DeepWater.Web.Models.Domain;
+using MKS.DeepWater.Web.Services;
 using MKS.DeepWater.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
@@ -140,7 +141,7 @@ public class MemberModelTests
         });
         await db.Context.SaveChangesAsync(CancellationToken.None);
 
-        var controller = new MembersController(db.Context);
+        var controller = new MembersController(db.Context, new MembershipFeeService(db.Context));
         var result = await controller.Index(search: null, status: null, feeYear: null,
                                             showDeleted: false, ct: CancellationToken.None);
 

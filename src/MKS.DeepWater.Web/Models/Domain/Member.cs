@@ -6,7 +6,7 @@ namespace MKS.DeepWater.Web.Models.Domain;
 /// Członek spółki. Spółka nie zbiera PESEL-u, e-maila, daty urodzenia ani dat
 /// przyjęcia i ustania członkostwa - tych pól świadomie nie ma w modelu.
 /// </summary>
-public class Member
+public class Member : IAuditable, ISoftDeletable
 {
     public int Id { get; set; }
 
@@ -47,25 +47,40 @@ public class Member
     [Display(Name = "Status")]
     public MemberStatus Status { get; set; } = MemberStatus.Active;
 
-    [Display(Name = "Liczba udziałów")]
-    public int SharesCount { get; set; } = 1;
+    /// <summary>
+    /// Liczba osób w gospodarstwie - członek reprezentuje gospodarstwo, a składka to stawka
+    /// za osobę pomnożona przez tę wartość. Ułamkowa, bo spółka realnie rozlicza gospodarstwa
+    /// po pół osoby (np. 2,5).
+    /// <para>
+    /// Wartość <b>na dziś</b>. Przy otwarciu roku składkowego jest przepisywana do
+    /// <see cref="MemberFeeYear"/> i od tej chwili rozliczenie roku opiera się na kopii -
+    /// dlatego późniejsza zmiana tego pola nie rusza lat archiwalnych.
+    /// </para>
+    /// </summary>
+    [Display(Name = "Liczba osób")]
+    [Range(0, 999.99)]
+    public decimal PersonCount { get; set; } = 1m;
 
     [StringLength(1000)]
     [Display(Name = "Uwagi")]
     public string? Notes { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public string? CreatedBy { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+    public string? UpdatedBy { get; set; }
 
     /// <summary>Znacznik miękkiego usunięcia - rekord zostaje w bazie i można go przywrócić.</summary>
     public DateTimeOffset? DeletedAt { get; set; }
 
-    [StringLength(256)]
     public string? DeletedBy { get; set; }
 
     public bool IsDeleted => DeletedAt is not null;
 
     public ICollection<FeePayment> Payments { get; set; } = new List<FeePayment>();
+
+    /// <summary>Wymiar składki po latach - jeden rekord na rok, z liczbą osób i stawką.</summary>
+    public ICollection<MemberFeeYear> FeeYears { get; set; } = new List<MemberFeeYear>();
 
     [Display(Name = "Imię i nazwisko")]
     public string FullName => $"{FirstName} {LastName}";

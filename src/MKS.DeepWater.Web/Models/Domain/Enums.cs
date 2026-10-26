@@ -16,3 +16,10 @@ public enum PaymentMethod
     Card = 2,      // Karta
     Other = 3
 }
+
+/// <summary>Skąd wziął się rekord wpłaty.</summary>
+public enum PaymentSource
+{
+    Manual = 0,   // Wpisana ręcznie
+    BankCsv = 1   // Zaimportowana z wyciągu bankowego
+}

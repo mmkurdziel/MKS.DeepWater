@@ -1,4 +1,5 @@
 using MKS.DeepWater.Web.Models.Domain;
+using MKS.DeepWater.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,12 @@ public static class DbInitializer
 
     public static async Task InitializeAsync(IServiceProvider services, IConfiguration configuration)
     {
-        var db = services.GetRequiredService<ApplicationDbContext>();
+        // Osobny kontekst z jawnym aktorem audytu: zapisy startowe nie dzieją się w żadnym
+        // żądaniu HTTP, więc bez tego rekordy demonstracyjne nie miałyby autora.
+        var options = services.GetRequiredService<DbContextOptions<ApplicationDbContext>>();
+        await using var db = new ApplicationDbContext(options,
+            new FixedCurrentUser(FixedCurrentUser.SeedActor));
+
         await db.Database.MigrateAsync();
 
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
@@ -73,6 +79,10 @@ public static class DbInitializer
     private static string Value(string? configured, string fallback) =>
         string.IsNullOrWhiteSpace(configured) ? fallback : configured;
 
+    /// <summary>
+    /// Dane demonstracyjne: stawka na rok bieżący, trzech członków, otwarty rok składkowy
+    /// i jedna wpłata częściowa. Dane są w całości wymyślone.
+    /// </summary>
     private static async Task SeedDemoMembersAsync(ApplicationDbContext db)
     {
         if (await db.Members.AnyAsync())
@@ -85,7 +95,7 @@ public static class DbInitializer
         db.FeeRates.Add(new FeeRate
         {
             Year = year,
-            AmountPerShare = 240m,
+            AmountPerPerson = 180m,
             ResolutionReference = $"Uchwała nr 1/{year} Zgromadzenia Członków"
         });
 
@@ -97,19 +107,11 @@ public static class DbInitializer
                 LastName = "Kowalska",
                 PhoneNumber = "600100200",
                 Status = MemberStatus.Active,
-                SharesCount = 2,
+                PersonCount = 2m,
                 Street = "Morska",
                 HouseNumber = "14",
                 PostalCode = "81-001",
-                City = "Gdynia",
-                Payments =
-                {
-                    new FeePayment
-                    {
-                        FeeYear = year, PaymentDate = new DateOnly(year, 1, 20),
-                        Amount = 480m, Method = PaymentMethod.Transfer, DocumentNumber = "WB/1/2026"
-                    }
-                }
+                City = "Gdynia"
             },
             new Member
             {
@@ -118,7 +120,7 @@ public static class DbInitializer
                 LastName = "Nowak",
                 PhoneNumber = "601300400",
                 Status = MemberStatus.Active,
-                SharesCount = 1,
+                PersonCount = 4.5m,
                 Street = "Leśna",
                 HouseNumber = "7",
                 PostalCode = "80-180",
@@ -131,12 +133,32 @@ public static class DbInitializer
                 LastName = "Wiśniewska",
                 PhoneNumber = "602500600",
                 Status = MemberStatus.Former,
-                SharesCount = 1,
+                PersonCount = 1m,
                 Street = "Polna",
                 HouseNumber = "22",
                 PostalCode = "84-200",
                 City = "Wejherowo"
             });
+
+        await db.SaveChangesAsync();
+
+        // Rok otwieramy tą samą metodą, której używa aplikacja - dane startowe nie mogą
+        // powstawać inną ścieżką niż produkcyjna, bo wtedy niczego o niej nie dowodzą.
+        // Była członkini wymiaru nie dostaje: składki się jej już nie wymierza.
+        await new MembershipFeeService(db).OpenFeeYearAsync(year, CancellationToken.None);
+
+        var kowalska = await db.Members.FirstAsync(m => m.MembershipNumber == "001");
+
+        // Wpłata częściowa: 180 zł przy kwocie docelowej 360 zł (2 osoby x 180 zł).
+        db.FeePayments.Add(new FeePayment
+        {
+            MemberId = kowalska.Id,
+            FeeYear = year,
+            PaymentDate = new DateOnly(year, 1, 20),
+            Amount = 180m,
+            Method = PaymentMethod.Transfer,
+            DocumentNumber = $"WB/1/{year}"
+        });
 
         await db.SaveChangesAsync();
     }

@@ -32,8 +32,8 @@
                 <span class="badge @Model.Status.BadgeCss()">@Model.Status.Label()</span>
             </dd>
 
-            <dt class="col-sm-4">Liczba udziałów</dt>
-            <dd class="col-sm-8">@Model.SharesCount</dd>
+            <dt class="col-sm-4">Liczba osób</dt>
+            <dd class="col-sm-8">@Model.PersonCount.ToString("0.##")</dd>
 
             <dt class="col-sm-4">Adres</dt>
             <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.AddressLine) ? "—" : Model.AddressLine)</dd>

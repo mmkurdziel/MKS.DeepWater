@@ -34,10 +34,14 @@ public class MemberFormViewModel
     [Display(Name = "Status")]
     public MemberStatus Status { get; set; } = MemberStatus.Active;
 
-    [Required(ErrorMessage = "Podaj liczbę udziałów.")]
-    [Range(0, 10_000, ErrorMessage = "Liczba udziałów musi być z zakresu 0-10000.")]
-    [Display(Name = "Liczba udziałów")]
-    public int SharesCount { get; set; } = 1;
+    /// <summary>
+    /// Liczba osób w gospodarstwie. Ułamkowa, bo spółka realnie rozlicza gospodarstwa
+    /// po pół osoby. Zero jest dopuszczalne, wartość ujemna nie.
+    /// </summary>
+    [Required(ErrorMessage = "Podaj liczbę osób.")]
+    [Range(0, 999.99, ErrorMessage = "Liczba osób musi być z zakresu 0-999,99.")]
+    [Display(Name = "Liczba osób")]
+    public decimal PersonCount { get; set; } = 1m;
 
     [StringLength(1000, ErrorMessage = "Uwagi mogą mieć maksymalnie 1000 znaków.")]
     [Display(Name = "Uwagi")]

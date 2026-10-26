@@ -73,6 +73,20 @@ w zakresie, który i tak jest zmieniany, bez rozszerzania zadania na cały proje
 | 12 | SMS Gate na środowisku dev | ⬜ Oczekuje |
 | 13 | Wybór płatnej bramki | ⬜ Oczekuje |
 
+### Zadania poza ścieżką logowania
+
+Zlecone osobno przez właściciela repozytorium, nie są częścią logowania numerem telefonu.
+Numeracja ciągnie się dalej, żeby nie mieszać dwóch list.
+
+| # | Zadanie | Status |
+|---|---|---|
+| 14 | Składki: wymiar roczny i liczba osób | 🔎 W przeglądzie |
+| 15 | Składki: ekrany wprowadzania i prezentacji | ⬜ Oczekuje |
+
+Status `🔎 W przeglądzie` oznacza: kod gotowy, testy zielone, gałąź czeka na przegląd
+właściciela repozytorium. Zgodnie z punktem 3 „Jak korzystać z tego pliku" to **nie** jest
+jeszcze `✅ Zrobione` — zrobione dopiero po scaleniu do `main`.
+
 ---
 
 ### Zadanie 1 — Projekt testowy
@@ -677,3 +691,178 @@ gdy znany będzie realny wolumen logowań i kto ponosi koszt.
 - [ ] `dotnet test` — wszystkie zielone
 - [ ] próba uruchomienia produkcji z `Provider = "Log"` **przerywa start** (guard z zadania 6)
 - [ ] SMS testowy dociera przez produkcyjnego dostawcę
+
+---
+
+### Zadanie 14 — Składki: wymiar roczny i liczba osób
+
+**Status:** 🔎 W przeglądzie (gałąź `zadanie-14-skladki-wymiar-roczny`)
+
+**Cel.** Model składek odwzorowujący rzeczywistość spółki: członek to gospodarstwo domowe,
+składka to stawka za osobę razy liczba osób, a historia lat archiwalnych jest nietykalna.
+
+**Ustalenia podjęte przy analizie**
+
+- Stawka na dziś: **180 zł za osobę**. Domyślna liczba osób: **1**.
+- `Member.SharesCount` („liczba udziałów") znaczyło w praktyce to samo co liczba osób, więc
+  zostało **przemianowane** na `PersonCount`, a nie zdublowane nowym polem.
+  `FeeRate.AmountPerShare` → `AmountPerPerson`.
+- Liczba osób jest `decimal`, nie `int`: w danych banku jest realny przypadek gospodarstwa
+  rozliczanego za **2,5 osoby**, z kwotą dokładnie 2,5 × stawka.
+- Liczba osób **za rok** nie może siedzieć tylko we wpłatach. Członek bez wpłaty nie miałby
+  wtedy ani zapisu wymiaru, ani kwoty docelowej, czyli nie wyszedłby w zaległościach — a to
+  jest dokładnie ten członek, dla którego zaległości się liczy. Dlatego osobna encja
+  `MemberFeeYear`. Pierwotnie wybrany układ jednotabelowy został **porzucony** po tym, jak
+  doprecyzowanie wymagań pokazało, że historia ma być pełna dla każdego roku.
+- Otwarty rok składkowy = **najwyższy rok w `FeeRates`**, nie `DateTime.Today.Year`.
+  Powód z danych: 6 z 26 wpłat przychodzących wpłynęło w 2026 za rok składkowy 2025, ratami
+  do czerwca. Rok z kalendarza w styczniu wskazywałby rok bez stawki i bez wpłat, a kaskada
+  liczby osób trafiłaby w pustkę, nie dając żadnego sygnału.
+- Wpłaty **na lata wcześniejsze wolno** dodawać i poprawiać. Guard zamkniętego roku pilnuje
+  wymiaru, nie wpłat — blokada wpłat uniemożliwiłaby księgowanie zaległości.
+- Kwota wpłaty **nie jest** wiązana walidacją z kwotą docelową: w danych jest wpłata zaległa
+  niebędąca wielokrotnością stawki.
+- Zawieszeni dostają wymiar (zawieszenie wstrzymuje prawa, nie obowiązek składkowy);
+  byli członkowie nie.
+- `FeePayment.DeclaredPersonCount` (liczba osób wg wpłacającego, z tytułu przelewu) jest
+  odrębna od `MemberFeeYear.PersonCount` i **nigdy** nie jest nadpisywana kaskadą z karty.
+
+**Zakres**
+
+- `Member`: `PersonCount` (`decimal`, `[Range(0, 999.99)]` + `CHECK` w bazie), `CreatedBy`,
+  `UpdatedBy`, implementacja `IAuditable` i `ISoftDeletable`, kolekcja `FeeYears`.
+- `MemberFeeYear`: nowa encja, klucz alternatywny `(MemberId, Year)`, `PersonCount`,
+  `BaseFeeAmount`, `TargetAmount` jako właściwość wyliczana, audyt, miękkie usuwanie, `CHECK`-i.
+- `FeePayment`: audyt, miękkie usuwanie, `DeclaredPersonCount`, kolumny pochodzenia importu
+  (`Source`, `ImportedAt`, `BankOperationDate`, `BankBookingDate`, `CounterpartyName`,
+  `CounterpartyAccount`, `BankTitle`, `BankRowHash`), złożony klucz obcy do wymiaru roku.
+- `ApplicationDbContext`: stemplowanie audytu w `SaveChanges`/`SaveChangesAsync`, guard
+  zamkniętego roku (`ClosedFeeYearException`), filtry miękkiego usuwania, indeks unikalny
+  na haszu wiersza filtrowany po `NOT NULL`.
+- `ICurrentUser` + `HttpContextCurrentUser` + `FixedCurrentUser` (aktorzy: użytkownik HTTP,
+  `import:bank-csv`, `system:seed`).
+- `MembershipFeeService`: `GetOpenFeeYearAsync`, `OpenFeeYearAsync` (idempotentne),
+  `SyncOpenYearPersonCountAsync`.
+- `MembersController`: kaskada liczby osób na otwarty rok w jednej transakcji z edycją,
+  komunikat mówiący wprost co się zmieniło, naprawa sumy wpłat przy „pokaż usunięte".
+- Migracja `AddMemberFeeYearAndPaymentAudit`.
+
+**Pliki**
+
+- `Models/Domain/IAuditable.cs`, `MemberFeeYear.cs`
+- `Data/ICurrentUser.cs`, `ClosedFeeYearException.cs`
+- `Services/MembershipFeeService.cs`
+- `Data/Migrations/…_AddMemberFeeYearAndPaymentAudit.cs`
+- `tests/…/MemberFeeYearTests.cs`, `FeePaymentTests.cs`, `TestData.cs`
+- (mod) `Models/Domain/Member.cs`, `FeePayment.cs`, `FeeRate.cs`, `Enums.cs`,
+  `MemberStatusExtensions.cs`
+- (mod) `Data/ApplicationDbContext.cs`, `DbInitializer.cs`, `Program.cs`
+- (mod) `Models/ViewModels/MemberFormViewModel.cs`, `MemberListViewModel.cs`
+- (mod) `Controllers/MembersController.cs`
+- (mod) `Views/Members/_MemberForm.cshtml`, `Index.cshtml`, `Delete.cshtml`
+- (mod) `tests/…/TestDb.cs`, `MemberModelTests.cs`, `MembersControllerCancellationTests.cs`
+- (mod) `README.md`
+
+**Migracja — kolejność kroków jest istotna**
+
+Wersja wygenerowana przez `dotnet ef` **gubiła dane** i była przepisana ręcznie:
+usuwała `SharesCount` przed dodaniem `PersonCount`, a klucz obcy z wpłat na wymiar roku
+zakładała bez wcześniejszego założenia samych wymiarów, czyli przewracała się na pierwszej
+istniejącej wpłacie. Poprawna kolejność: nowe kolumny → `UPDATE` przenoszący liczbę osób →
+usunięcie `SharesCount` → `CHECK` → tabela wymiarów → **backfill wymiarów dla każdej pary
+(członek, rok) mającej wpłaty** → klucz obcy. `Down()` ma tę samą pułapkę odwrotnie
+i też jest przestawiony; liczba osób wraca do udziałów zaokrąglona w górę.
+
+**Testy jednostkowe** — 78/78 zielone (było 28, doszło 50)
+
+- kwota docelowa = stawka × liczba osób, 4 przypadki, w tym 2,5 osoby i zero osób;
+- liczba osób ujemna odrzucona przez walidację **oraz** osobno przez `CHECK` w bazie
+  (na `Members` i na `MemberFeeYears`), zero przechodzi;
+- **zmiana liczby osób aktualizuje tylko otwarty rok** — sprawdzone przez serwis i osobno
+  przez `MembersController.Edit`, z odczytem drugim kontekstem;
+- zmiana i miękkie usunięcie wymiaru zamkniętego roku → `ClosedFeeYearException`;
+- członek bez wpłat ma wymiar i kwotę docelową;
+- otwarcie roku idempotentne; obejmuje zawieszonych, pomija byłych członków; bez uchwalonej
+  stawki odrzucone; otwarty rok to najwyższa stawka, bez stawek nie ma otwartego roku;
+- drugi wymiar na ten sam rok odrzucony przez klucz alternatywny;
+- wpłata na rok wcześniejszy przechodzi, na rok bez wymiaru odbita kluczem obcym;
+- deklaracja wpłacającego nie jest nadpisywana kaskadą;
+- miękko usunięta wpłata znika z zapytań, zostaje w bazie, ma autora usunięcia;
+  przywrócenie czyści autora;
+- usunięta wpłata nie wchodzi do sumy na liście — oba warianty `showDeleted`;
+- audyt: dodanie stempluje autora, edycja nie rusza pól „utworzono" nawet przy jawnej
+  próbie ich podmiany;
+- hasz wiersza banku: duplikat odrzucony, wiele wpłat bez hasza przechodzi, definicja
+  indeksu czytana z `sqlite_master` zawiera `UNIQUE` i `IS NOT NULL`;
+- kontrola negatywna przez `DROP INDEX` na indeksie hasza;
+- kolumny czytane z `pragma_table_info`, nie z modelu C# (17 przypadków) + brak `SharesCount`.
+
+**Zrealizowano inaczej, niż planowano.** Kontrola negatywna dla unikalności pary
+(członek, rok) miała działać przez `DROP INDEX`, wzorem zadania 1. Nie da się: klucz
+alternatywny jest w SQLite częścią `CREATE TABLE`, a jego automatyczny indeks
+(`sqlite_autoindex_*`) nie jest usuwalny. Zamiast tego test czyta definicję tabeli
+z `sqlite_master` — utrata ograniczenia przy przyszłej migracji zapali się tak samo.
+Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indeksie hasza.
+
+**Ukończone, gdy**
+
+- [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [x] `dotnet test` — 78/78 zielone
+- [x] migracja sprawdzona na **kopii** istniejącej bazy: liczby osób przeniesione z udziałów
+      (2, 1, 1), `SharesCount` nie istnieje, stawka zachowana, wymiar dobackfillowany dla
+      pary mającej wpłaty, `PRAGMA foreign_key_check` i `integrity_check` czyste
+- [x] wycofanie migracji sprawdzone na tej samej kopii: udziały wracają bez utraty wartości
+- [ ] przegląd kodu przez właściciela repozytorium
+- [ ] scalenie do `main`
+
+---
+
+### Zadanie 15 — Składki: ekrany wprowadzania i prezentacji
+
+**Status:** ⬜ Oczekuje (po scaleniu zadania 14)
+
+**Cel.** Wprowadzanie wpłat i przeglądanie rozliczeń z wyborem roku. Zadanie 14 dało schemat,
+ale wpłaty nadal powstają wyłącznie w danych startowych — przez aplikację nie da się wpisać
+ani jednej.
+
+**Zakres**
+
+- `FeesController` — `[Authorize]`, `CancellationToken` w każdej akcji,
+  `[ValidateAntiForgeryToken]` na każdym `POST`, link „Składki" w `_Layout.cshtml`.
+- **Ekran roku składkowego** (`Fees/Index?year=`): tabela po członkach — liczba osób
+  z wymiaru, stawka, kwota docelowa, wpłacono, saldo, liczba wpłat; podsumowanie sum
+  docelowych, wpłaconych i zaległości; wyróżnione niedopłaty i nadpłaty. Wybór roku jako
+  `<select>` z lat istniejących, nie `<input type="number">` — przy okazji ta sama poprawka
+  na liście członków, gdzie dziś da się wpisać rok 1823 i dostać pustą kolumnę bez
+  komunikatu. Projekcja jednym zapytaniem z podzapytaniem skorelowanym, bez pętli z `await`.
+  Tu też akcja **„Otwórz rok składkowy"**, widoczna tylko gdy stawka istnieje,
+  a wymiaru jeszcze nie ma.
+- **Ekran składek członka** (`Fees/Member/{id}?year=`): nagłówek z wymiarem roku i lista
+  wpłat; dodaj / edytuj / usuń miękko / przywróć; przełącznik „pokaż usunięte". Wiersze
+  z importu oznaczone, z widoczną deklaracją wpłacającego i oryginalnym tytułem przelewu.
+- **Formularz wpłaty** (`Fees/Create`, `Fees/Edit`): członek, rok składkowy, data, kwota,
+  forma, nr dokumentu, uwagi, opcjonalnie deklarowana liczba osób. Rok bez wymiaru odrzucany
+  **komunikatem walidacji**, nie wyjątkiem z klucza obcego; lista lat zawiera tylko te,
+  które ten członek ma otwarte.
+- Potwierdzenie przed zapisem przy zmianie liczby osób na karcie członka — dziś jest
+  komunikat **po** zapisie, co zostało świadomie odłożone z zadania 14.
+
+**Testy jednostkowe**
+
+- liczba osób i kwota docelowa brane z wymiaru, nie z karty — po zmianie karty widok roku
+  archiwalnego pokazuje wartości historyczne;
+- saldo przy nadpłacie, niedopłacie i braku wpłat;
+- usunięta miękko wpłata nie wchodzi do sumy ani do salda;
+- wpłata na rok wcześniejszy przechodzi, na rok bez wymiaru daje błąd walidacji;
+- lista lat w selekcie zawiera tylko lata istniejące;
+- „Otwórz rok składkowy" uruchomione dwa razy nic nie dubluje;
+- `Kazda_akcja_async_ma_parametr_CancellationToken` dla `FeesController` + testy anulowania;
+- każda akcja `POST` ma `[ValidateAntiForgeryToken]` — test refleksyjny.
+
+**Ukończone, gdy**
+
+- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [ ] `dotnet test` — wszystkie zielone
+- [ ] wpłatę da się wpisać, poprawić i usunąć przez aplikację
+- [ ] przegląd kodu przez właściciela repozytorium
+- [ ] scalenie do `main`

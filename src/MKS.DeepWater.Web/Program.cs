@@ -1,4 +1,5 @@
 using MKS.DeepWater.Web.Data;
+using MKS.DeepWater.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Data.Sqlite;
@@ -17,6 +18,14 @@ Directory.CreateDirectory(Path.GetDirectoryName(connection.DataSource)!);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connection.ConnectionString));
+
+// Autor zapisu dla pól audytowych. Rejestracja jest wymagana: ApplicationDbContext przyjmuje
+// ICurrentUser w konstruktorze, a EF rozwiązuje ten parametr z kontenera.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+
+// Reguły składkowe: otwarty rok, otwieranie roku, przepisanie liczby osób do wymiaru.
+builder.Services.AddScoped<MembershipFeeService>();
 
 // --- Uwierzytelnianie: konta lokalne (ASP.NET Core Identity) ---
 builder.Services

@@ -23,7 +23,8 @@ Przy pierwszym starcie aplikacja sama:
 1. tworzy plik bazy `src/MKS.DeepWater.Web/App_Data/deepwater.db` i wykonuje migracje,
 2. zakłada role `Administrator` i `Pracownik`,
 3. zakłada konto startowe administratora na podstawie konfiguracji `SeedAdmin`,
-4. wpisuje 3 przykładowych członków z adresami i jedną wpłatą składki.
+4. wpisuje stawkę składki na rok bieżący (180 zł za osobę), 3 przykładowych członków
+   z adresami, otwiera dla nich rok składkowy i dodaje jedną wpłatę częściową.
 
 ### Konto startowe (SeedAdmin)
 
@@ -65,9 +66,12 @@ src/MKS.DeepWater.Web/
     ApplicationDbContext.cs  # DbContext (Identity + domena), indeksy, mapowanie decimal->double
     ApplicationUser.cs       # konto użytkownika obsługi
     DbInitializer.cs         # migracje, role, konto admina, dane demo
-    Migrations/              # migracje EF Core (InitialCreate)
+    ICurrentUser.cs          # autor zapisu dla pól audytowych (HTTP / import / seed)
+    Migrations/              # migracje EF Core
+  Services/
+    MembershipFeeService.cs  # otwarty rok, otwieranie roku, liczba osób w wymiarze
   Models/
-    Domain/                  # model danych: Member, Address, FeePayment, FeeRate, Enums
+    Domain/                  # model danych: Member, MemberFeeYear, FeePayment, FeeRate, Enums
     ViewModels/              # modele widoków: LoginViewModel, MemberListViewModel
     ErrorViewModel.cs
   Controllers/
@@ -85,23 +89,56 @@ src/MKS.DeepWater.Web/
 
 ## Model danych
 
-- **Member** – numer członkowski (unikalny), imię, nazwisko, PESEL, e-mail, telefon,
-  data urodzenia, data przyjęcia/ustania członkostwa, status (aktywny / zawieszony / były),
-  liczba udziałów, uwagi oraz znaczniki `DeletedAt` / `DeletedBy` (miękkie usuwanie).
-- **Address** – adres przypisany do członka; rodzaj: zameldowania / korespondencyjny / inny
-  (ulica, nr domu, nr lokalu, kod pocztowy, miejscowość, kraj).
-- **FeePayment** – wpłata składki: rok składkowy, data wpłaty, kwota, forma (przelew/gotówka/karta),
-  numer dokumentu, uwagi.
-- **FeeRate** – stawka składki na udział obowiązująca w danym roku (podstawa do raportu zaległości).
+Członek spółki to **gospodarstwo domowe**, a członek jest jego reprezentantem. Składka to
+stawka za osobę pomnożona przez liczbę osób w gospodarstwie.
 
-Relacje: `Member 1—* Address`, `Member 1—* FeePayment` (kaskadowe usuwanie).
+- **Member** – numer członkowski (unikalny), imię, nazwisko, telefon, adres (ulica, nr domu,
+  kod pocztowy, miejscowość), status (aktywny / zawieszony / były), **liczba osób**
+  (`decimal`, dopuszczalne połówki, nigdy mniej od zera), uwagi, audyt i miękkie usuwanie.
+- **MemberFeeYear** – **wymiar składki na członka i rok**: liczba osób i stawka za osobę
+  skopiowane w chwili otwarcia roku, kwota docelowa jako ich iloczyn. Para (członek, rok)
+  jest unikalna.
+- **FeePayment** – wpłata składki: rok składkowy, data wpłaty, kwota, forma, numer dokumentu,
+  uwagi, liczba osób zadeklarowana przez wpłacającego oraz ślad pochodzenia z wyciągu
+  bankowego (daty operacji i księgowania, wpłacający, rachunek, tytuł, hasz wiersza).
+- **FeeRate** – stawka składki **za osobę** w danym roku. Najwyższy rok w tej tabeli wyznacza
+  **otwarty rok składkowy**.
+
+Relacje: `Member 1—* MemberFeeYear`, `Member 1—* FeePayment`,
+`MemberFeeYear 1—* FeePayment` (przez parę kolumn `MemberId` + `FeeYear`).
+
+### Dlaczego liczba osób jest w dwóch miejscach
+
+`Member.PersonCount` to wartość **na dziś**. `MemberFeeYear.PersonCount` to **kopia z chwili
+otwarcia roku** i podstawa rozliczenia tego roku. Dzięki temu zmiana liczby osób na karcie
+członka przelicza wyłącznie rok otwarty, a lata archiwalne zostają takie, jakie były –
+inaczej rozliczenie sprzed roku pokazywałoby zaległość, której nigdy nie było.
+
+Próba zmiany wymiaru za rok inny niż otwarty kończy się `ClosedFeeYearException`. Reguła stoi
+w `ApplicationDbContext`, nie w kontrolerze, więc nie obejdzie jej żadna przyszła ścieżka
+zapisu – import wyciągu włącznie.
+
+Wymiar istnieje niezależnie od wpłat, więc członek, który nie wpłacił nic, też ma zapisaną
+liczbę osób i kwotę docelową – i wychodzi w zaległościach.
+
+### Audyt
+
+`CreatedAt` / `CreatedBy`, `UpdatedAt` / `UpdatedBy` i `DeletedAt` / `DeletedBy` wypełnia
+`ApplicationDbContext.SaveChangesAsync`, a nie kod wywołujący – inaczej każda nowa ścieżka
+zapisu musiałaby o tym pamiętać. Autora podaje `ICurrentUser`: zalogowany użytkownik
+w żądaniu HTTP, `import:bank-csv` przy imporcie, `system:seed` przy danych startowych.
+Przy edycji pola „utworzono" są jawnie cofane do wartości z bazy.
 
 ### Miękkie usuwanie
 
-Usunięcie członka ustawia `DeletedAt` i `DeletedBy` – wiersz, jego adresy i wpłaty zostają
-w bazie. Globalny filtr zapytań (`HasQueryFilter`) na `Member`, `Address` i `FeePayment`
+Usunięcie członka ustawia `DeletedAt` i `DeletedBy` – wiersz, jego wymiary i wpłaty zostają
+w bazie. Globalny filtr zapytań (`HasQueryFilter`) na `Member`, `MemberFeeYear` i `FeePayment`
 sprawia, że usunięte dane nie pojawiają się w żadnym zwykłym zapytaniu; lista pokazuje je
 dopiero z filtrem „pokaż usunięte" (`IgnoreQueryFilters()`), skąd można je przywrócić.
+
+Pojedyncze wpłaty też usuwa się miękko. Uwaga na pułapkę: `IgnoreQueryFilters()` zdejmuje
+filtry **wszystkim** encjom w zapytaniu, więc suma wpłat na liście członków powtarza warunek
+`DeletedAt == null` wprost – bez tego przy „pokaż usunięte" wliczałaby wpłaty skasowane.
 
 `DeletedAt` to wycofanie rekordu z ewidencji i nie ma nic wspólnego ze statusem
 `MemberStatus.Former` („były członek"), który opisuje stan członkostwa.
@@ -117,14 +154,17 @@ Zrealizowane (definition of done):
 - logowanie kontem startowym (`SeedAdmin`) działa,
 - po zalogowaniu widoczny szablon z jedną zakładką **Lista członków** (dane z bazy,
   filtr: szukaj / status / rok składkowy / pokaż usunięte, kolumna wpłat za wybrany rok),
-- CRUD członków: dodawanie i edycja (dane członka wraz z adresem zameldowania),
+- CRUD członków: dodawanie i edycja (dane członka wraz z adresem i liczbą osób),
   miękkie usuwanie ze strony potwierdzenia i przywracanie – akcje dostępne z menu
-  „trzykropek" w wierszu listy.
+  „trzykropek" w wierszu listy,
+- wymiar składki na członka i rok z nietykalnymi latami archiwalnymi, audyt zapisów
+  i miękkie usuwanie wpłat.
 
 Kolejne kroki (model danych i baza są już przygotowane):
-- karta członka z wieloma adresami (korespondencyjny i inne),
-- rejestracja wpłat składek i zestawienie wpłat dla członka,
-- raporty: zaległości składkowe za rok (na podstawie `FeeRate` i `SharesCount`),
+- ekrany składek: wprowadzanie wpłat i prezentacja z wyborem roku (zadanie 15),
+- import wpłat z pliku CSV historii operacji banku – kolumny pochodzenia i deduplikacja
+  haszem wiersza są już w `FeePayment`, brakuje parsera i dopasowywania do członków,
+- raporty: zaległości składkowe za rok (na podstawie `MemberFeeYear`),
   lista adresowa do korespondencji, eksport do CSV/XLSX,
 - zarządzanie kontami użytkowników, zmiana własnego hasła i podział uprawnień między role
   `Administrator` / `Pracownik`.

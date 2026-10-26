@@ -23,7 +23,7 @@ public class MemberListItem
     public string? PostalCode { get; init; }
     public string? City { get; init; }
     public MemberStatus Status { get; init; }
-    public int SharesCount { get; init; }
+    public decimal PersonCount { get; init; }
     public decimal PaidInSelectedYear { get; init; }
     public DateTimeOffset? DeletedAt { get; init; }
     public bool IsDeleted => DeletedAt is not null;

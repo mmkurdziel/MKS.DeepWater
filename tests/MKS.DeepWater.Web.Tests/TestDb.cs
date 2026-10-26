@@ -19,32 +19,38 @@ namespace MKS.DeepWater.Web.Tests;
 public sealed class TestDb : IDisposable
 {
     private readonly SqliteConnection _connection;
+    private readonly string? _actor;
 
-    private TestDb(SqliteConnection connection, ApplicationDbContext context)
+    private TestDb(SqliteConnection connection, ApplicationDbContext context, string? actor)
     {
         _connection = connection;
         Context = context;
+        _actor = actor;
     }
 
     /// <summary>Kontekst do pracy w teście.</summary>
     public ApplicationDbContext Context { get; }
 
-    public static TestDb Create()
+    /// <param name="actor">
+    /// Nazwa, którą kontekst wpisze w pola audytowe. Domyślnie brak - testy, które nie
+    /// sprawdzają audytu, nie muszą o niej wiedzieć.
+    /// </param>
+    public static TestDb Create(string? actor = null)
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
 
-        var context = NewContext(connection);
+        var context = NewContext(connection, actor);
         context.Database.Migrate();
 
-        return new TestDb(connection, context);
+        return new TestDb(connection, context, actor);
     }
 
     /// <summary>
     /// Drugi kontekst na tej samej bazie - do sprawdzania, co faktycznie trafiło do bazy,
     /// bez podpowiedzi z pamięci zmian pierwszego kontekstu.
     /// </summary>
-    public ApplicationDbContext NewContext() => NewContext(_connection);
+    public ApplicationDbContext NewContext() => NewContext(_connection, _actor);
 
     /// <summary>Wykonuje surowy SQL na bazie testowej (np. zdjęcie indeksu w teście kontrolnym).</summary>
     public void Execute(string sql)
@@ -68,8 +74,18 @@ public sealed class TestDb : IDisposable
         _connection.Dispose();
     }
 
-    private static ApplicationDbContext NewContext(SqliteConnection connection) =>
+    /// <summary>Odczytuje pojedynczą liczbę (null, gdy zapytanie nic nie zwróci).</summary>
+    public long? QuerySingleNumber(string sql)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = sql;
+        var value = command.ExecuteScalar();
+        return value is null or DBNull ? null : Convert.ToInt64(value);
+    }
+
+    private static ApplicationDbContext NewContext(SqliteConnection connection, string? actor) =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(connection)
-            .Options);
+                .UseSqlite(connection)
+                .Options,
+            new FixedCurrentUser(actor));
 }

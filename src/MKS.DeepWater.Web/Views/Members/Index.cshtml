@@ -57,7 +57,7 @@
                 <th>Imię i nazwisko</th>
                 <th>Adres</th>
                 <th>Telefon</th>
-                <th class="text-center">Udziały</th>
+                <th class="text-center">Osób</th>
                 <th>Status</th>
                 <th class="text-end">Wpłaty @Model.FeeYear</th>
                 <th class="text-end"><span class="visually-hidden">Akcje</span></th>
@@ -85,7 +85,7 @@
                     </td>
                     <td class="small">@member.AddressLine</td>
                     <td class="small">@member.PhoneNumber</td>
-                    <td class="text-center">@member.SharesCount</td>
+                    <td class="text-center">@member.PersonCount.ToString("0.##")</td>
                     <td><span class="badge @member.Status.BadgeCss()">@member.Status.Label()</span></td>
                     <td class="text-end">@member.PaidInSelectedYear.ToString("N2") zł</td>
                     <td class="text-end">

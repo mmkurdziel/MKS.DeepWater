@@ -29,9 +29,10 @@
                 <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
             </div>
             <div class="col-sm-4">
-                <label asp-for="SharesCount" class="form-label"></label>
-                <input asp-for="SharesCount" class="form-control" />
-                <span asp-validation-for="SharesCount" class="text-danger small"></span>
+                <label asp-for="PersonCount" class="form-label"></label>
+                <input asp-for="PersonCount" class="form-control" type="number" step="0.01" min="0" />
+                <span asp-validation-for="PersonCount" class="text-danger small"></span>
+                <span class="form-text small">Osoby w gospodarstwie; dopuszczalne połówki, np. 2,5.</span>
             </div>
             <div class="col-sm-4">
                 <label asp-for="Status" class="form-label"></label>
