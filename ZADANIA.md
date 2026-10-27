@@ -80,12 +80,16 @@ Numeracja ciągnie się dalej, żeby nie mieszać dwóch list.
 
 | # | Zadanie | Status |
 |---|---|---|
-| 14 | Składki: wymiar roczny i liczba osób | 🔎 W przeglądzie |
-| 15 | Składki: ekran rozliczenia roku i formularz wpłaty | 🔎 W przeglądzie |
+| 14 | Składki: wymiar roczny i liczba osób | ✅ Zrobione |
+| 15 | Składki: ekran rozliczenia roku i formularz wpłaty | ✅ Zrobione |
 
 Status `🔎 W przeglądzie` oznacza: kod gotowy, testy zielone, gałąź czeka na przegląd
 właściciela repozytorium. Zgodnie z punktem 3 „Jak korzystać z tego pliku" to **nie** jest
 jeszcze `✅ Zrobione` — zrobione dopiero po scaleniu do `main`.
+
+Zadania 14 i 15 zostały scalone **na polecenie właściciela repozytorium, bez etapu
+przeglądu**. Odnotowane, bo punkt 3 przewiduje przegląd przed scaleniem — odstępstwo było
+świadomą decyzją, nie przeoczeniem.
 
 ---
 
@@ -696,7 +700,7 @@ gdy znany będzie realny wolumen logowań i kto ponosi koszt.
 
 ### Zadanie 14 — Składki: wymiar roczny i liczba osób
 
-**Status:** 🔎 W przeglądzie (gałąź `zadanie-14-skladki-wymiar-roczny`)
+**Status:** ✅ Zrobione (2026-10-27, commit `2241ffd`, gałąź `zadanie-14-skladki-wymiar-roczny`)
 
 **Cel.** Model składek odwzorowujący rzeczywistość spółki: członek to gospodarstwo domowe,
 składka to stawka za osobę razy liczba osób, a historia lat archiwalnych jest nietykalna.
@@ -812,14 +816,14 @@ Zdolność sondy do dawania wyniku negatywnego jest dowiedziona osobno, na indek
       (2, 1, 1), `SharesCount` nie istnieje, stawka zachowana, wymiar dobackfillowany dla
       pary mającej wpłaty, `PRAGMA foreign_key_check` i `integrity_check` czyste
 - [x] wycofanie migracji sprawdzone na tej samej kopii: udziały wracają bez utraty wartości
-- [ ] przegląd kodu przez właściciela repozytorium
-- [ ] scalenie do `main`
+- [x] scalenie do `main` (fast-forward, 2026-10-27)
+- [ ] ~~przegląd kodu przez właściciela repozytorium~~ — pominięty na polecenie właściciela
 
 ---
 
 ### Zadanie 15 — Składki: ekran rozliczenia roku i formularz wpłaty
 
-**Status:** 🔎 W przeglądzie (gałąź `zadanie-15-ekran-wplat`)
+**Status:** ✅ Zrobione (2026-10-27, commity `8c674fd` i `0138c6b`, gałąź `zadanie-15-ekran-wplat`)
 
 **Cel.** Jeden ekran, na którym widać kto ile wpłacił za wybrany rok, a przede wszystkim
 **kto nie wpłacił nic** — oraz formularz, którym wpłatę da się wpisać, poprawić i wycofać.
@@ -947,8 +951,8 @@ Formularz wpłaty:
 - [x] formularz sprawdzony po HTTP: zapis wpłaty przesuwa członka z „Brak wpłat" na
       „Niedopłatę" i przelicza sumy; rok bez wymiaru odbity komunikatem walidacji;
       `POST` bez tokenu antyforgery odrzucony kodem 400
-- [ ] przegląd kodu przez właściciela repozytorium
-- [ ] scalenie do `main`
+- [x] scalenie do `main` (fast-forward, 2026-10-27)
+- [ ] ~~przegląd kodu przez właściciela repozytorium~~ — pominięty na polecenie właściciela
 
 **Poza zakresem — zostaje do zrobienia**
 
