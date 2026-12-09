@@ -119,6 +119,10 @@
                                         <a class="dropdown-item" asp-action="Edit" asp-route-id="@member.Id">Edytuj</a>
                                     </li>
                                     <li>
+                                        <a class="dropdown-item" asp-controller="PaymentAddresses"
+                                           asp-action="Index" asp-route-memberId="@member.Id">Adresy wpłat</a>
+                                    </li>
+                                    <li>
                                         <a class="dropdown-item text-danger" asp-action="Delete" asp-route-id="@member.Id">Usuń</a>
                                     </li>
                                 }

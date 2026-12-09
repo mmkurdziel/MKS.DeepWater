@@ -1,0 +1,29 @@
+@model PaymentAddressFormViewModel
+@{
+    ViewData["Title"] = "Nowy adres wpłaty";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item">
+            <a asp-controller="Members" asp-action="Index">Lista członków</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-action="Index" asp-route-memberId="@Model.MemberId">Adresy wpłat</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Nowy adres</li>
+    </ol>
+</nav>
+
+<h1 class="h4 mb-4">
+    Nowy adres wpłaty
+    <span class="text-muted fs-6">@Model.MemberName</span>
+</h1>
+
+<form asp-action="Create" method="post">
+    <partial name="_AddressForm" model="Model" />
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

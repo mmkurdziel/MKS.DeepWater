@@ -1000,6 +1000,9 @@ tego nie obsłuży, więc członek musi mieć wiele znanych adresów wpłat.
   w `SaveChanges`/`SaveChangesAsync` obok audytu.
 - Migracja `AddMemberPaymentAddresses` wraz z wypełnieniem `AddressMatchKey` dla istniejących
   członków.
+- `PaymentAddressesController` + widoki `Index`, `Create`, `Edit`, `_AddressForm`: ekran
+  adresów wpłat w kontekście jednego członka, z adresem z karty i jego kluczem w nagłówku,
+  miękkim usuwaniem i przywracaniem oraz pozycją „Adresy wpłat" w menu listy członków.
 
 **Testy**
 
@@ -1011,11 +1014,33 @@ tego nie obsłuży, więc członek musi mieć wiele znanych adresów wpłat.
 - duplikat tego samego adresu u jednego członka **odrzucony**;
 - usunięty adres niewidoczny w zapytaniach; adresy usuniętego członka niewidoczne.
 
+Ekran adresów wpłat:
+
+- lista pokazuje adresy z kluczem dopasowania, a adres z karty członka **w nagłówku**,
+  nie jako wiersz listy;
+- usunięty adres wchodzi na listę tylko po włączeniu archiwum;
+- nieistniejący i miękko usunięty członek → `NotFound`;
+- zapisany adres dostaje klucz, źródło `Manual` i autora w audycie; białe znaki obcięte;
+- duplikat adresu to **błąd walidacji, nie wyjątek** z indeksu bazy — rozpoznawany po kluczu,
+  nie po zapisie pól;
+- adres przepisany z karty członka odrzucony z komunikatem;
+- edycja przelicza klucz; podmiana `MemberId` w żądaniu **nie** przenosi adresu pod innego
+  członka; niezgodne `id` → `BadRequest`; nieistniejący adres → `NotFound`;
+- usunięty adres zostaje w bazie z autorem usunięcia; przywrócony wraca na listę;
+  przywracanie nieusuniętego → `NotFound`; przywracanie adresu wpisanego w tym czasie
+  ponownie nie dubluje wiersza;
+- wymagane: numer domu, kod pocztowy, miejscowość; ulica opcjonalna (wsie bez nazw ulic);
+  zły format kodu odrzucony;
+- straże refleksyjne: `CancellationToken` w każdej akcji async, `ValidateAntiForgeryToken`
+  w każdej akcji POST.
+
 **Ukończone, gdy**
 
 - [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
 - [ ] `dotnet test` — wszystkie zielone
 - [ ] migracja sprawdzona na **kopii** istniejącej bazy
+- [ ] ekran sprawdzony na działającej aplikacji: dodanie, edycja, usunięcie i przywrócenie
+      adresu wpłaty, odrzucony duplikat i odrzucony adres z karty
 - [ ] przegląd kodu przez właściciela repozytorium
 - [ ] scalenie do `main`
 

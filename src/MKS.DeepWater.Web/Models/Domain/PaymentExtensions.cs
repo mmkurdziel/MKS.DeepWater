@@ -18,4 +18,11 @@ public static class PaymentExtensions
         PaymentSource.BankCsv => "Import z wyciągu",
         _ => source.ToString()
     };
+
+    public static string Label(this PaymentAddressSource source) => source switch
+    {
+        PaymentAddressSource.Manual => "Wpisany ręcznie",
+        PaymentAddressSource.LearnedFromImport => "Zapamiętany z importu",
+        _ => source.ToString()
+    };
 }

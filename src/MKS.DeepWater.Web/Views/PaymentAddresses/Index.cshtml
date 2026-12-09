@@ -1,0 +1,156 @@
+@model PaymentAddressListViewModel
+@{
+    ViewData["Title"] = "Adresy wpłat";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item">
+            <a asp-controller="Members" asp-action="Index">Lista członków</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Adresy wpłat</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">
+        Adresy wpłat
+        <span class="text-muted fs-6">@Model.MemberName (@Model.MembershipNumber)</span>
+    </h1>
+    <a class="btn btn-sm btn-primary" asp-action="Create" asp-route-memberId="@Model.MemberId">
+        Dodaj adres
+    </a>
+</div>
+
+@if (TempData["Message"] is string message)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @message
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
+    </div>
+}
+
+<div class="card bg-body-tertiary mb-3">
+    <div class="card-body py-3">
+        <h2 class="h6 text-muted mb-2">Adres z karty członka</h2>
+        @if (string.IsNullOrWhiteSpace(Model.MemberAddressLine))
+        {
+            <p class="mb-0 small text-muted">
+                Karta członka nie ma adresu — żadna wpłata nie dopasuje się po adresie
+                podstawowym. Uzupełnij go na karcie albo dodaj adres wpłaty poniżej.
+            </p>
+        }
+        else
+        {
+            <p class="mb-1">@Model.MemberAddressLine</p>
+            @if (string.IsNullOrWhiteSpace(Model.MemberAddressMatchKey))
+            {
+                <p class="mb-0 small text-danger">
+                    Adres z karty nie daje klucza dopasowania (brakuje miejscowości) —
+                    import go nie znajdzie.
+                </p>
+            }
+            else
+            {
+                <p class="mb-0 small text-muted">
+                    Dopasowuje się sam, bez wpisywania na tej liście.
+                    Klucz: <code>@Model.MemberAddressMatchKey</code>
+                </p>
+            }
+        }
+    </div>
+</div>
+
+<form method="get" class="d-flex align-items-center gap-3 mb-3">
+    <input type="hidden" name="memberId" value="@Model.MemberId" />
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="showDeleted" name="showDeleted"
+               value="true" checked="@Model.ShowDeleted" />
+        <label class="form-check-label small" for="showDeleted">pokaż usunięte</label>
+    </div>
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Zastosuj</button>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-sm table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Adres</th>
+                <th>Wpłacający</th>
+                <th>Opis</th>
+                <th>Klucz dopasowania</th>
+                <th>Źródło</th>
+                <th class="text-end"><span class="visually-hidden">Akcje</span></th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.TotalCount == 0)
+        {
+            <tr>
+                <td colspan="6" class="text-center text-muted py-4">
+                    Ten członek nie ma dodatkowych adresów wpłat — liczy się tylko adres z karty.
+                </td>
+            </tr>
+        }
+        else
+        {
+            @foreach (var address in Model.Items)
+            {
+                <tr class="@(address.IsDeleted ? "table-warning text-muted" : null)">
+                    <td>
+                        @address.AddressLine
+                        @if (address.IsDeleted)
+                        {
+                            <span class="badge text-bg-danger ms-1">Usunięty</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(address.Notes))
+                        {
+                            <span class="d-block small text-muted">@address.Notes</span>
+                        }
+                    </td>
+                    <td class="small">@address.PayerName</td>
+                    <td class="small">@address.Label</td>
+                    <td class="small"><code>@address.MatchKey</code></td>
+                    <td class="small">@address.Source.Label()</td>
+                    <td class="text-end">
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-light border-0 px-2 py-0 lh-1" type="button"
+                                    data-bs-toggle="dropdown" data-bs-boundary="viewport"
+                                    aria-expanded="false" aria-label="Akcje dla @address.AddressLine">
+                                <span class="fs-5">&#8942;</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @if (address.IsDeleted)
+                                {
+                                    <li>
+                                        <form asp-action="Restore" asp-route-id="@address.Id" method="post">
+                                            <button type="submit" class="dropdown-item">Przywróć</button>
+                                        </form>
+                                    </li>
+                                }
+                                else
+                                {
+                                    <li>
+                                        <a class="dropdown-item" asp-action="Edit" asp-route-id="@address.Id">Edytuj</a>
+                                    </li>
+                                    <li>
+                                        <form asp-action="Delete" asp-route-id="@address.Id" method="post">
+                                            <button type="submit" class="dropdown-item text-danger">Usuń</button>
+                                        </form>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    </td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
+
+<p class="small text-muted">
+    Adres wpłaty służy wyłącznie dopasowywaniu przelewów do członka — tu trafiają adresy
+    inne niż adres z karty, np. mieszkanie dziecka, które płaci za rodzica.
+    Korespondencję wysyła się na adres z karty.
+</p>
