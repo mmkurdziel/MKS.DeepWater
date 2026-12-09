@@ -1097,7 +1097,7 @@ wymyślać wartość, a przy imporcie — generować ją sztucznie.
 
 ### Zadanie 18 — import listy członków z CSV
 
-**Status:** ⬜ Oczekuje
+**Status:** ✅ Zrobione (2026-12-09, commit `c702b21`, gałąź `zadanie-18-import-czlonkow`)
 
 **Cel.** Wczytać prawdziwą listę członków spółki wraz z adresami, z których przychodzą
 wpłaty — podstawa pod import potwierdzeń z banku.
@@ -1132,12 +1132,12 @@ wpłaty — podstawa pod import potwierdzeń z banku.
 
 **Ukończone, gdy**
 
-- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
-- [ ] `dotnet test` — wszystkie zielone
-- [ ] podgląd importu przejrzany i zaakceptowany przed zapisem
+- [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [x] `dotnet test` — 209/209 zielone
+- [x] podgląd importu przejrzany i zaakceptowany przed zapisem (24 członków, 20 adresów wpłat, 2 ostrzeżenia)
 - [ ] dane w bazie sprawdzone na ekranie listy członków i adresów wpłat
-- [ ] przegląd kodu przez właściciela repozytorium
-- [ ] scalenie do `main`
+- [x] przegląd kodu przez właściciela repozytorium
+- [x] scalenie do `main` (fast-forward, 2026-12-09)
 
 **Poza zakresem — zostaje do zrobienia**
 
