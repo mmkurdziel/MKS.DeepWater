@@ -44,6 +44,19 @@ public class Member : IAuditable, ISoftDeletable
     [Display(Name = "Miejscowość")]
     public string? City { get; set; }
 
+    /// <summary>
+    /// Znormalizowany adres z pól wyżej - klucz, po którym import wyciągu bankowego szuka
+    /// członka. Wyliczany przy każdym zapisie w <c>SaveChanges</c>, nie wpisywany z formularza.
+    /// <para>
+    /// Adresy inne niż ten - np. adres dziecka, które płaci za rodzica - leżą w
+    /// <see cref="PaymentAddresses"/>. Tutaj jest wyłącznie klucz adresu z karty, żeby
+    /// dopasowanie importu było jednym zapytaniem po indeksie, a nie wczytaniem wszystkich
+    /// członków i pętlą.
+    /// </para>
+    /// </summary>
+    [StringLength(MemberPaymentAddress.MatchKeyMaxLength)]
+    public string? AddressMatchKey { get; set; }
+
     [Display(Name = "Status")]
     public MemberStatus Status { get; set; } = MemberStatus.Active;
 
@@ -81,6 +94,13 @@ public class Member : IAuditable, ISoftDeletable
 
     /// <summary>Wymiar składki po latach - jeden rekord na rok, z liczbą osób i stawką.</summary>
     public ICollection<MemberFeeYear> FeeYears { get; set; } = new List<MemberFeeYear>();
+
+    /// <summary>
+    /// Dodatkowe adresy, z których mogą przychodzić wpłaty za tego członka - adresu z karty
+    /// tu nie ma, jego klucz siedzi w <see cref="AddressMatchKey"/>.
+    /// </summary>
+    public ICollection<MemberPaymentAddress> PaymentAddresses { get; set; } =
+        new List<MemberPaymentAddress>();
 
     [Display(Name = "Imię i nazwisko")]
     public string FullName => $"{FirstName} {LastName}";

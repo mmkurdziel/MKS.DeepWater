@@ -9,3 +9,6 @@ App_Data/
 *.db
 *.db-shm
 *.db-wal
+
+# Claude Code (lokalne ustawienia agenta)
+.claude/

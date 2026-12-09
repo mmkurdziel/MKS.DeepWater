@@ -23,3 +23,10 @@ public enum PaymentSource
     Manual = 0,   // Wpisana ręcznie
     BankCsv = 1   // Zaimportowana z wyciągu bankowego
 }
+
+/// <summary>Skąd wziął się adres wpłaty przypisany do członka.</summary>
+public enum PaymentAddressSource
+{
+    Manual = 0,             // Wpisany ręcznie na karcie członka
+    LearnedFromImport = 1   // Zapamiętany przy ręcznym powiązaniu wpłaty z importu
+}

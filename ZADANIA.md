@@ -954,6 +954,73 @@ Formularz wpłaty:
 - [x] scalenie do `main` (fast-forward, 2026-10-27)
 - [ ] ~~przegląd kodu przez właściciela repozytorium~~ — pominięty na polecenie właściciela
 
+---
+
+### Zadanie 16 — adresy wpłat członka
+
+**Status:** ⬜ Oczekuje
+
+**Cel.** Powiązać wpłatę z wyciągu bankowego z właściwym członkiem, gdy przelew przychodzi
+spod innego adresu niż adres członka. Część członków mieszka poza obszarem spółki, a za część
+— głównie starszych — płacą dzieci z zupełnie innego miejsca. Jeden adres na karcie członka
+tego nie obsłuży, więc członek musi mieć wiele znanych adresów wpłat.
+
+**Ustalenia podjęte przy analizie**
+
+- Nie wracamy do skasowanej w zadaniu 2 tabeli `Addresses`. Tamta była adresem
+  korespondencyjnym; ta jest **kluczem dopasowania importu**. Inny cel, inne życie rekordu.
+- Adres główny członka **nie** jest duplikowany jako wiersz nowej tabeli — po edycji karty
+  kopia natychmiast by się rozjechała. Zamiast tego adres główny dostaje własną kolumnę klucza
+  dopasowania na `Member`, a nowa tabela trzyma adresy dodatkowe.
+- Dopasowanie nie może porównywać surowych napisów: wyciąg podaje adres wielkimi literami,
+  bez diakrytyków, raz z „UL." raz bez, kod pocztowy raz z myślnikiem. Dlatego znormalizowany
+  `MatchKey` w postaci `81001|GDYNIA|MORSKA|14A`.
+- Klucz jest **kolumną w bazie**, nie wartością liczoną w pamięci: dopasowanie importu ma być
+  jednym zapytaniem po indeksie, a nie wczytaniem wszystkich członków i pętlą.
+- Indeks na samym `MatchKey` jest **nieunikalny**. Dwóch członków pod jednym adresem (bracia,
+  jedno gospodarstwo rozdzielone) to rzeczywistość, nie błąd. Rozstrzygnięcie 0 / 1 / wiele
+  trafień należy do kodu importu: tylko jedno trafienie daje automat, pozostałe idą do ręcznego
+  powiązania przez administratora.
+- `PayerName` jest polem opcjonalnym, bo w scenariuszu „płaci dziecko" nazwisko na przelewie
+  **nie** jest nazwiskiem członka — i to ono, nie adres, bywa jedyną przesłanką dla człowieka.
+- `Source` (`Manual` / `LearnedFromImport`) zakładany od razu, żeby ręczne powiązanie wpłaty
+  mogło w przyszłości dopisać adres „na przyszłość" i żeby było widać, skąd się wziął.
+- Numery rachunków nadawców **poza zakresem**. IBAN dopasowuje mocniej niż adres i jest wart
+  dołożenia później, ale to osobna decyzja, także o przechowywaniu danych wrażliwych.
+
+**Zakres**
+
+- `AddressMatchKey` — klasa statyczna, czysta logika normalizacji adresu do klucza.
+- `MemberPaymentAddress` — nowa encja: `MemberId`, `Street`, `HouseNumber`, `PostalCode`,
+  `City` (długości jak na `Member`), `PayerName?`, `Label?`, `Notes?`, `MatchKey`, `Source`,
+  audyt, miękkie usuwanie.
+- `Member`: kolekcja `PaymentAddresses`, kolumna `AddressMatchKey`.
+- `ApplicationDbContext`: `DbSet`, indeksy `(MemberId, MatchKey)` unikalny i `MatchKey`
+  nieunikalny, filtr miękkiego usuwania spójny z resztą, stemplowanie kluczy
+  w `SaveChanges`/`SaveChangesAsync` obok audytu.
+- Migracja `AddMemberPaymentAddresses` wraz z wypełnieniem `AddressMatchKey` dla istniejących
+  członków.
+
+**Testy**
+
+- normalizacja: wielkie litery, diakrytyki, prefiksy ulicy, kod pocztowy z myślnikiem i bez,
+  numer domu ze spacją, adres pusty;
+- klucz stemplowany przy zapisie i aktualizowany przy edycji adresu;
+- dwa adresy wpłat jednego członka;
+- ten sam adres u dwóch członków **dozwolony**;
+- duplikat tego samego adresu u jednego członka **odrzucony**;
+- usunięty adres niewidoczny w zapytaniach; adresy usuniętego członka niewidoczne.
+
+**Ukończone, gdy**
+
+- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [ ] `dotnet test` — wszystkie zielone
+- [ ] migracja sprawdzona na **kopii** istniejącej bazy
+- [ ] przegląd kodu przez właściciela repozytorium
+- [ ] scalenie do `main`
+
+---
+
 **Poza zakresem — zostaje do zrobienia**
 
 - **Import wyciągu bankowego.** Kolumny pochodzenia i deduplikacja haszem wiersza są

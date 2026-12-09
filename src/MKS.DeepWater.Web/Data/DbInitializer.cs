@@ -1,3 +1,4 @@
+using System.Text;
 using MKS.DeepWater.Web.Models.Domain;
 using MKS.DeepWater.Web.Services;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,9 @@ public static class DbInitializer
     public const string AdminRole = "Administrator";
     public const string ClerkRole = "Pracownik";
 
+    /// <summary>Ile wierszy dopełnia jedno zapytanie - z zapasem pod limit parametrów SQLite.</summary>
+    private const int BackfillChunkSize = 200;
+
     public static async Task InitializeAsync(IServiceProvider services, IConfiguration configuration)
     {
         // Osobny kontekst z jawnym aktorem audytu: zapisy startowe nie dzieją się w żadnym
@@ -22,6 +26,10 @@ public static class DbInitializer
             new FixedCurrentUser(FixedCurrentUser.SeedActor));
 
         await db.Database.MigrateAsync();
+
+        // Kolumna klucza dopasowania adresu doszła później niż rekordy członków - zaraz
+        // po migracji dopełniamy ją tym, czego migracja policzyć nie mogła.
+        await BackfillAddressMatchKeysAsync(db);
 
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in new[] { AdminRole, ClerkRole })
@@ -73,6 +81,51 @@ public static class DbInitializer
         }
 
         await SeedDemoMembersAsync(db);
+    }
+
+    /// <summary>
+    /// Dopełnia klucze dopasowania adresu dla członków zapisanych przed wprowadzeniem kolumny.
+    /// Normalizacja (diakrytyki, prefiksy ulicy) siedzi w C#, więc SQL migracji musiałby ją
+    /// powtórzyć w uboższej wersji - i oba warianty rozjechałyby się przy pierwszej poprawce.
+    /// <para>
+    /// Zapis idzie jednym UPDATE-em na porcję, a nie przez change tracker: dopełnienie kolumny
+    /// pochodnej nie ma prawa nadpisać pól audytowych i zatrzeć tego, kto ostatni realnie
+    /// zmienił kartę członka. Z tego samego powodu nie ma tu pętli z zapisem na rekord.
+    /// </para>
+    /// </summary>
+    private static async Task BackfillAddressMatchKeysAsync(ApplicationDbContext db)
+    {
+        // IgnoreQueryFilters, bo członek miękko usunięty też ma adres, po którym import
+        // może trafić wpłatę - i wtedy ma być widać, czyja ona jest.
+        var withoutKey = await db.Members
+            .IgnoreQueryFilters()
+            .Where(m => m.AddressMatchKey == null && m.City != null)
+            .Select(m => new { m.Id, m.Street, m.HouseNumber, m.PostalCode, m.City })
+            .ToListAsync();
+
+        var keys = withoutKey
+            .Select(m => (m.Id,
+                Key: AddressMatchKey.Create(m.Street, m.HouseNumber, m.PostalCode, m.City)))
+            .Where(pair => pair.Key is not null)
+            .ToList();
+
+        foreach (var chunk in keys.Chunk(BackfillChunkSize))
+        {
+            var sql = new StringBuilder(@"UPDATE ""Members"" SET ""AddressMatchKey"" = CASE ""Id"" ");
+            var parameters = new object[chunk.Length];
+
+            for (var i = 0; i < chunk.Length; i++)
+            {
+                // Id jest liczbą pochodzącą z bazy, więc wchodzi wprost w treść zapytania;
+                // klucz jest tekstem i idzie parametrem.
+                sql.Append($@"WHEN {chunk[i].Id} THEN {{{i}}} ");
+                parameters[i] = chunk[i].Key!;
+            }
+
+            sql.Append($@"END WHERE ""Id"" IN ({string.Join(", ", chunk.Select(pair => pair.Id))})");
+
+            await db.Database.ExecuteSqlRawAsync(sql.ToString(), parameters);
+        }
     }
 
     /// <summary>Wartość z konfiguracji albo domyślna - puste ustawienie traktujemy jak brak.</summary>

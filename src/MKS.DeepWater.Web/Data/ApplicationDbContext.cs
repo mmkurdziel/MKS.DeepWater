@@ -26,6 +26,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<MemberFeeYear> MemberFeeYears => Set<MemberFeeYear>();
     public DbSet<FeePayment> FeePayments => Set<FeePayment>();
     public DbSet<FeeRate> FeeRates => Set<FeeRate>();
+    public DbSet<MemberPaymentAddress> MemberPaymentAddresses => Set<MemberPaymentAddress>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -36,6 +37,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasIndex(m => m.MembershipNumber).IsUnique();
             e.HasIndex(m => new { m.LastName, m.FirstName });
             e.HasIndex(m => m.DeletedAt);
+            // Klucz adresu z karty członka jest indeksowany tak samo jak klucze adresów
+            // dodatkowych: dopasowanie importu ma być zapytaniem po indeksie, nie skanem.
+            e.HasIndex(m => m.AddressMatchKey);
             // Miękkie usuwanie: domyślnie żadne zapytanie nie widzi usuniętych rekordów.
             // Archiwum i przywracanie sięgają po nie przez IgnoreQueryFilters().
             e.HasQueryFilter(m => m.DeletedAt == null);
@@ -53,6 +57,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasMany(m => m.FeeYears)
                 .WithOne(y => y.Member!)
                 .HasForeignKey(y => y.MemberId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasMany(m => m.PaymentAddresses)
+                .WithOne(a => a.Member!)
+                .HasForeignKey(a => a.MemberId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -97,6 +106,24 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        builder.Entity<MemberPaymentAddress>(e =>
+        {
+            // Ten sam adres dwa razy u jednego członka to pomyłka przy wpisywaniu.
+            // Filtr po DeletedAt jest tu istotny: bez niego usunięty adres blokowałby
+            // ponowne wpisanie tego samego adresu błędem bazy o duplikacie wiersza,
+            // którego nikt nie widzi na żadnym ekranie.
+            e.HasIndex(a => new { a.MemberId, a.MatchKey })
+                .IsUnique()
+                .HasFilter(@"""DeletedAt"" IS NULL");
+            // Indeks dopasowania jest świadomie NIEunikalny: dwóch członków pod jednym
+            // adresem (bracia, rozdzielone gospodarstwo) to rzeczywistość, nie błąd.
+            // Rozstrzygnięcie 0 / 1 / wiele trafień należy do importu - automat wolno
+            // puścić wyłącznie przy jednym trafieniu.
+            e.HasIndex(a => a.MatchKey);
+            e.HasIndex(a => a.DeletedAt);
+            e.HasQueryFilter(a => a.DeletedAt == null && a.Member!.DeletedAt == null);
+        });
+
         builder.Entity<FeeRate>(e =>
         {
             e.HasIndex(r => r.Year).IsUnique();
@@ -139,6 +166,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             GuardClosedFeeYears(touchedFeeYears, openYear);
         }
 
+        StampAddressMatchKeys();
         StampAudit();
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -159,6 +187,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             GuardClosedFeeYears(touchedFeeYears, openYear);
         }
 
+        StampAddressMatchKeys();
         StampAudit();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -180,6 +209,31 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             if (entry.Entity.Year != openYear)
             {
                 throw new ClosedFeeYearException(entry.Entity.Year, openYear);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Przelicza klucze dopasowania adresów - członka i jego adresów wpłat. Robione tutaj,
+    /// a nie w kontrolerach, bo klucz jest wartością pochodną: gdyby jego wyliczenie zależało
+    /// od tego, czy ktoś o nim pamiętał przy zapisie, import przestałby widzieć część adresów
+    /// i nie dałby o tym żadnego sygnału.
+    /// </summary>
+    private void StampAddressMatchKeys()
+    {
+        foreach (var entry in ChangeTracker.Entries<Member>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.AddressMatchKey = AddressMatchKey.Create(entry.Entity);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<MemberPaymentAddress>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.MatchKey = AddressMatchKey.Create(entry.Entity);
             }
         }
     }
