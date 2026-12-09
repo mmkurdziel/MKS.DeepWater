@@ -64,9 +64,9 @@ public class MemberFeeYearTests
 
         var blad = Assert.Throws<SqliteException>(() => db.Execute(
             @"INSERT INTO ""Members""
-                (""MembershipNumber"", ""FirstName"", ""LastName"", ""Status"",
+                (""FirstName"", ""LastName"", ""Status"",
                  ""PersonCount"", ""CreatedAt"")
-              VALUES ('900', 'Jan', 'Testowy', 0, -1, '2026-01-01 00:00:00.0000000+00:00');"));
+              VALUES ('Jan', 'Testowy', 0, -1, '2026-01-01 00:00:00.0000000+00:00');"));
 
         Assert.Equal(19, blad.SqliteErrorCode);
         Assert.Contains("CK_Members_PersonCount", blad.Message);
@@ -135,7 +135,6 @@ public class MemberFeeYearTests
 
         var form = Form(personCount: 5m);
         form.Id = member.Id;
-        form.MembershipNumber = member.MembershipNumber;
 
         var result = await controller.Edit(member.Id, form, CancellationToken.None);
 
@@ -242,11 +241,11 @@ public class MemberFeeYearTests
 
         await using var check = db.NewContext();
         var numbers = await check.MemberFeeYears
-            .Select(y => y.Member!.MembershipNumber)
+            .Select(y => y.Member!.LastName)
             .OrderBy(n => n)
             .ToListAsync();
 
-        Assert.Equal(new[] { "001", "002" }, numbers);
+        Assert.Equal(new[] { "Testowy 001", "Testowy 002" }, numbers);
     }
 
     [Fact]
@@ -371,7 +370,6 @@ public class MemberFeeYearTests
 
     private static MemberFormViewModel Form(decimal personCount) => new()
     {
-        MembershipNumber = "001",
         FirstName = "Jan",
         LastName = "Testowy 001",
         Status = MemberStatus.Active,

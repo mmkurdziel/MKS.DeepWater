@@ -89,7 +89,7 @@ public class FeesControllerTests
         await PrepareAsync(db);
 
         var model = await IndexAsync(db, OpenYear);
-        var marek = model.Rows.Single(r => r.MembershipNumber == "002");
+        var marek = model.Rows.Single(r => r.LastName == "Testowy 002");
 
         Assert.Equal(180m, marek.BaseFeeAmount);
         Assert.Equal(4.5m, marek.PersonCount);
@@ -103,7 +103,7 @@ public class FeesControllerTests
         await PrepareAsync(db);
 
         var model = await IndexAsync(db, OpenYear);
-        var anna = model.Rows.Single(r => r.MembershipNumber == "001");
+        var anna = model.Rows.Single(r => r.LastName == "Testowy 001");
 
         // 2 osoby x 180 = 360; wpłacone 180 + 90 = 270.
         Assert.Equal(360m, anna.TargetAmount);
@@ -123,7 +123,7 @@ public class FeesControllerTests
         await PrepareAsync(db);
 
         var model = await IndexAsync(db, ArchiveYear);
-        var anna = model.Rows.Single(r => r.MembershipNumber == "001");
+        var anna = model.Rows.Single(r => r.LastName == "Testowy 001");
 
         Assert.Equal(150m, anna.BaseFeeAmount);   // stawka 2025, inna niż 2026
         Assert.Equal(1m, anna.PersonCount);       // mniejsze gospodarstwo niż dziś
@@ -142,7 +142,7 @@ public class FeesControllerTests
         await PrepareAsync(db);
 
         var model = await IndexAsync(db, OpenYear);
-        var marek = model.Rows.Single(r => r.MembershipNumber == "002");
+        var marek = model.Rows.Single(r => r.LastName == "Testowy 002");
 
         Assert.True(marek.HasNoPayments);
         Assert.Equal("Brak wpłat", marek.StateLabel);
@@ -162,7 +162,7 @@ public class FeesControllerTests
         await PrepareAsync(db);
 
         var model = await IndexAsync(db, OpenYear);
-        var anna = model.Rows.Single(r => r.MembershipNumber == "001");
+        var anna = model.Rows.Single(r => r.LastName == "Testowy 001");
 
         Assert.False(anna.HasNoPayments);
         Assert.True(anna.IsUnderpaid);
@@ -210,7 +210,7 @@ public class FeesControllerTests
         using var db = TestDb.Create();
         await PrepareAsync(db);
 
-        var anna = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.MembershipNumber == "001");
+        var anna = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.LastName == "Testowy 001");
 
         Assert.Equal(2, anna.PaymentCount);
         Assert.Equal(new DateOnly(OpenYear, 2, 15), anna.Payments[0].PaymentDate);
@@ -225,7 +225,7 @@ public class FeesControllerTests
         using var db = TestDb.Create();
         await PrepareAsync(db);
 
-        var marek = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.MembershipNumber == "002");
+        var marek = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.LastName == "Testowy 002");
 
         Assert.Empty(marek.Payments);
     }
@@ -242,7 +242,7 @@ public class FeesControllerTests
         usuwana.DeletedAt = DateTimeOffset.UtcNow;
         await db.Context.SaveChangesAsync(CancellationToken.None);
 
-        var anna = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.MembershipNumber == "001");
+        var anna = (await IndexAsync(db, OpenYear)).Rows.Single(r => r.LastName == "Testowy 001");
 
         Assert.Equal(1, anna.PaymentCount);
         Assert.Equal(90m, anna.PaidAmount);
@@ -275,7 +275,7 @@ public class FeesControllerTests
 
         Assert.Equal(3, wszyscy.Rows.Count);
         Assert.Equal(2, zalegajacy.Rows.Count);
-        Assert.DoesNotContain(zalegajacy.Rows, r => r.MembershipNumber == "003");
+        Assert.DoesNotContain(zalegajacy.Rows, r => r.LastName == "Testowy 003");
 
         // 360 + 810 + 180
         Assert.Equal(1350m, zalegajacy.TotalTarget);
@@ -311,7 +311,7 @@ public class FeesControllerTests
         var model = await IndexAsync(db, OpenYear);
 
         Assert.Equal(1, model.MissingDimensionCount);
-        Assert.DoesNotContain(model.Rows, r => r.MembershipNumber == "009");
+        Assert.DoesNotContain(model.Rows, r => r.LastName == "Testowy 009");
         Assert.True(model.CanOpenYear);
     }
 
@@ -331,7 +331,7 @@ public class FeesControllerTests
 
         var model = await IndexAsync(db, OpenYear);
         Assert.Equal(0, model.MissingDimensionCount);
-        var nowy = model.Rows.Single(r => r.MembershipNumber == "009");
+        var nowy = model.Rows.Single(r => r.LastName == "Testowy 009");
         Assert.Equal(540m, nowy.TargetAmount);   // 3 osoby x 180
         Assert.True(nowy.HasNoPayments);
     }

@@ -127,7 +127,6 @@ public class AddressMatchKeyTests
     {
         var member = new Member
         {
-            MembershipNumber = "001",
             FirstName = "Anna",
             LastName = "Kowalska",
             Street = "ul. Morska",

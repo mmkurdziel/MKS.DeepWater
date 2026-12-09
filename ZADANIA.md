@@ -1047,6 +1047,98 @@ Ekran adresów wpłat:
 
 ---
 
+---
+
+### Zadanie 17 — bez numeru członkowskiego
+
+**Status:** ⬜ Oczekuje
+
+**Cel.** Usunąć z modelu pole, które niczego nie opisuje. Spółka nie posługuje się numerem
+członkowskim; „numer" to po prostu kolejny rekord w bazie. Dziś `MembershipNumber` jest
+wymagany, unikalny i wpisywany ręcznie w formularzu, więc przy dodawaniu członka trzeba
+wymyślać wartość, a przy imporcie — generować ją sztucznie.
+
+**Ustalenia podjęte przy analizie**
+
+- W kolumnie „Nr" na ekranach pokazujemy `Id` rekordu. To jest dokładnie ten „kolejny numer
+  przypisany do rekordu", o którym mowa.
+- Dziury w numeracji przy twardym usunięciu rekordu są akceptowane. Miękkie usuwanie dziur
+  nie robi — rekord zostaje z własnym `Id`.
+- Numer zależy od kolejności zapisu, więc po imporcie będzie zgodny z kolejnością wierszy
+  w arkuszu, ale nie jest to gwarancja na przyszłość.
+- Wraz z polem znika cała maszyneria jego pilnowania: walidacja unikalności w kontrolerze,
+  przechwytywanie kolizji indeksu i komunikat „numer zajęty".
+
+**Zakres**
+
+- `Member`: usunięcie `MembershipNumber` i indeksu unikalnego.
+- `MembersController`: usunięcie `ValidateMembershipNumberAsync`, `IsMembershipNumberConflict`,
+  `AddMembershipNumberTakenError` i `TrySaveAsync` sprowadzony do zwykłego zapisu.
+- Modele widoków i widoki (`Members`, `Fees`, `PaymentAddresses`): „Nr" z `Id`.
+- `DbInitializer`: dane demonstracyjne bez numerów.
+- Migracja `RemoveMembershipNumber`.
+
+**Testy**
+
+- aktualizacja istniejących testów korzystających z numeru (`TestData.Member`);
+- kolumna `MembershipNumber` nie istnieje w tabeli `Members`;
+- dodanie dwóch członków o tych samych danych przechodzi — nie ma już czego pilnować;
+- lista członków pokazuje `Id` w kolumnie „Nr".
+
+**Ukończone, gdy**
+
+- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [ ] `dotnet test` — wszystkie zielone
+- [ ] migracja sprawdzona na **kopii** istniejącej bazy
+- [ ] przegląd kodu przez właściciela repozytorium
+- [ ] scalenie do `main`
+
+---
+
+### Zadanie 18 — import listy członków z CSV
+
+**Status:** ⬜ Oczekuje
+
+**Cel.** Wczytać prawdziwą listę członków spółki wraz z adresami, z których przychodzą
+wpłaty — podstawa pod import potwierdzeń z banku.
+
+**Ustalenia podjęte przy analizie**
+
+- Plik: `czlonkowie-z-wyciagu.csv`, UTF-8 z BOM, separator `;`, 24 wiersze danych,
+  14 kolumn. **Plik zostaje poza repozytorium** — nie trafia do gita ani do testów.
+- Kolumny: `Nr`, `Nazwisko`, `Imię`, `Ulica`, `Nr domu`, `Kod pocztowy`, `Miejscowość`,
+  `Dawny adres`, `Udziały`, `Telefon`, `Pewność`, `Uwagi`, `Osoby powiązane`,
+  `Adres płatności`.
+- `Nr` to numer porządkowy arkusza, nie identyfikator — po zadaniu 17 nie ma go gdzie zapisać
+  i nie jest potrzebny.
+- `Dawny adres` to **sam stary numer domu** (16 z 24 wierszy). Miejscowość niedawno dostała
+  nazewnictwo ulic i numery domów się zmieniły, więc zlecenia stałe i szablony przelewów
+  w bankowości klientów niosą stary adres. Dlatego stary numer wchodzi jako **adres wpłaty**
+  z miejscowością i kodem pocztowym przepisanym z adresu aktualnego — inaczej te przelewy
+  nie dopasują się po stronie importu wyciągu.
+- `Telefon` jest pusty we wszystkich 24 wierszach.
+- `Osoby powiązane` + `Adres płatności` → `MemberPaymentAddress` z `PayerName`.
+- Import jednorazowy, uruchamiany z linii poleceń, **domyślnie w trybie podglądu**; zapis
+  dopiero po jawnym `--apply`. Ekran importu w aplikacji jest świadomie poza zakresem —
+  listę członków wczytuje się raz. Cykliczny będzie dopiero import wyciągów bankowych.
+- Logika parsowania i mapowania w testowalnym serwisie; testy na danych wymyślonych.
+
+**Do rozstrzygnięcia przed realizacją**
+
+- Znaczenie kolumny `Pewność` (wypełniona we wszystkich wierszach).
+- Znaczenie jednowyrazowych wartości w `Adres płatności` (13 z 16 wypełnionych).
+- Czym jest wartość w `Osoby powiązane` — nazwisko, imię i nazwisko, czy opis pokrewieństwa.
+- Co wpisać w `PersonCount` dla 3 wierszy z pustymi `Udziałami`.
+
+**Ukończone, gdy**
+
+- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [ ] `dotnet test` — wszystkie zielone
+- [ ] podgląd importu przejrzany i zaakceptowany przed zapisem
+- [ ] dane w bazie sprawdzone na ekranie listy członków i adresów wpłat
+- [ ] przegląd kodu przez właściciela repozytorium
+- [ ] scalenie do `main`
+
 **Poza zakresem — zostaje do zrobienia**
 
 - **Import wyciągu bankowego.** Kolumny pochodzenia i deduplikacja haszem wiersza są

@@ -18,6 +18,7 @@ public class MemberModelTests
     [InlineData("BirthDate")]
     [InlineData("JoinDate")]
     [InlineData("LeaveDate")]
+    [InlineData("MembershipNumber")]
     public void Tabela_czlonkow_nie_ma_usunietej_kolumny(string kolumna)
     {
         using var db = TestDb.Create();
@@ -27,6 +28,29 @@ public class MemberModelTests
 
         Assert.NotNull(createTable);
         Assert.DoesNotContain(kolumna, createTable, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Po usunięciu numeru członkowskiego nie ma już czego pilnować: dwóch członków
+    /// o identycznych danych to legalny stan (imiennicy pod jednym adresem), a rozróżnia
+    /// ich <c>Id</c>.
+    /// </summary>
+    [Fact]
+    public void Dwoch_czlonkow_o_identycznych_danych_przechodzi()
+    {
+        using var db = TestDb.Create();
+        db.Context.Members.Add(new Member { FirstName = "Jan", LastName = "Kowalski" });
+        db.Context.SaveChanges();
+
+        using var second = db.NewContext();
+        second.Members.Add(new Member { FirstName = "Jan", LastName = "Kowalski" });
+        second.SaveChanges();
+
+        using var verification = db.NewContext();
+        var identyfikatory = verification.Members.Select(m => m.Id).ToList();
+
+        Assert.Equal(2, identyfikatory.Count);
+        Assert.Equal(identyfikatory.Distinct().Count(), identyfikatory.Count);
     }
 
     [Fact]
@@ -46,7 +70,6 @@ public class MemberModelTests
         using var db = TestDb.Create();
         db.Context.Members.Add(new Member
         {
-            MembershipNumber = "001",
             FirstName = "Anna",
             LastName = "Kowalska",
             Street = "Morska",
@@ -131,7 +154,6 @@ public class MemberModelTests
         using var db = TestDb.Create();
         db.Context.Members.Add(new Member
         {
-            MembershipNumber = "001",
             FirstName = "Anna",
             LastName = "Kowalska",
             Street = "Morska",
@@ -151,7 +173,6 @@ public class MemberModelTests
 
     private static MemberFormViewModel Form() => new()
     {
-        MembershipNumber = "001",
         FirstName = "Anna",
         LastName = "Kowalska"
     };

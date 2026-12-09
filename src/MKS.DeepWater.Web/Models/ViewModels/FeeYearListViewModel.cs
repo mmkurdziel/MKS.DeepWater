@@ -56,7 +56,6 @@ public class FeeYearListViewModel
 public class FeeYearRow
 {
     public int MemberId { get; init; }
-    public string MembershipNumber { get; init; } = string.Empty;
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
     public MemberStatus Status { get; init; }

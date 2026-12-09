@@ -7,9 +7,16 @@ namespace MKS.DeepWater.Web.Tests;
 /// <summary>
 /// Testy samego narzędzia testowego. Zanim zacznie się nim badać kod produkcyjny, trzeba
 /// wiedzieć, że potrafi dać wynik negatywny - sonda, która zawsze świeci zielono, nie jest sondą.
+/// <para>
+/// Sondą jest tu indeks unikalny adresów wpłat. Wcześniej tę rolę pełnił indeks numeru
+/// członkowskiego; numer zniknął z modelu, więc badanie przeniosło się na indeks, który
+/// w schemacie został.
+/// </para>
 /// </summary>
 public class TestDbTests
 {
+    private const string IndexName = "IX_MemberPaymentAddresses_MemberId_MatchKey";
+
     [Fact]
     public void TestDb_tworzy_baze_z_migracjami()
     {
@@ -25,7 +32,7 @@ public class TestDbTests
         using var db = TestDb.Create();
 
         var indexSql = db.QuerySingleText(
-            "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'IX_Members_MembershipNumber'");
+            $"SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '{IndexName}'");
 
         Assert.NotNull(indexSql);
         Assert.Contains("UNIQUE", indexSql, StringComparison.OrdinalIgnoreCase);
@@ -35,16 +42,18 @@ public class TestDbTests
     public void TestDb_wymusza_unikalny_indeks()
     {
         using var db = TestDb.Create();
-        db.Context.Members.Add(Member("001"));
+        var memberId = DodajCzlonka(db);
+        db.Context.MemberPaymentAddresses.Add(Adres(memberId));
         db.Context.SaveChanges();
 
         using var second = db.NewContext();
-        second.Members.Add(Member("001"));
+        second.MemberPaymentAddresses.Add(Adres(memberId));
 
         var ex = Assert.Throws<DbUpdateException>(() => second.SaveChanges());
         var sqlite = Assert.IsType<SqliteException>(ex.InnerException);
         Assert.Equal(19, sqlite.SqliteErrorCode);
-        Assert.Contains("Members.MembershipNumber", sqlite.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("MemberPaymentAddresses.MatchKey", sqlite.Message,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -53,26 +62,37 @@ public class TestDbTests
     /// bada indeks, czy przypadkiem coś innego.
     /// </summary>
     [Fact]
-    public void Bez_indeksu_ten_sam_numer_przechodzi()
+    public void Bez_indeksu_ten_sam_adres_przechodzi()
     {
         using var db = TestDb.Create();
-        db.Execute("DROP INDEX IX_Members_MembershipNumber");
+        var memberId = DodajCzlonka(db);
+        db.Execute($"DROP INDEX {IndexName}");
 
-        db.Context.Members.Add(Member("001"));
+        db.Context.MemberPaymentAddresses.Add(Adres(memberId));
         db.Context.SaveChanges();
 
         using var second = db.NewContext();
-        second.Members.Add(Member("001"));
+        second.MemberPaymentAddresses.Add(Adres(memberId));
         second.SaveChanges();
 
         using var verification = db.NewContext();
-        Assert.Equal(2, verification.Members.Count(m => m.MembershipNumber == "001"));
+        Assert.Equal(2, verification.MemberPaymentAddresses.Count(a => a.MemberId == memberId));
     }
 
-    private static Member Member(string membershipNumber) => new()
+    private static int DodajCzlonka(TestDb db)
     {
-        MembershipNumber = membershipNumber,
-        FirstName = "Jan",
-        LastName = "Testowy"
+        var member = new Member { FirstName = "Jan", LastName = "Testowy" };
+        db.Context.Members.Add(member);
+        db.Context.SaveChanges();
+        return member.Id;
+    }
+
+    private static MemberPaymentAddress Adres(int memberId) => new()
+    {
+        MemberId = memberId,
+        Street = "Morska",
+        HouseNumber = "14",
+        PostalCode = "81-001",
+        City = "Gdynia"
     };
 }

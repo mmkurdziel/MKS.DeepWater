@@ -22,7 +22,6 @@ public class MemberListViewModel
 public class MemberListItem
 {
     public int Id { get; init; }
-    public string MembershipNumber { get; init; } = string.Empty;
     public string FullName { get; init; } = string.Empty;
     public string? PhoneNumber { get; init; }
     public string? Street { get; init; }

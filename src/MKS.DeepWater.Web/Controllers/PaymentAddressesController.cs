@@ -60,7 +60,6 @@ public class PaymentAddressesController : Controller
         {
             MemberId = member.Id,
             MemberName = member.FullName,
-            MembershipNumber = member.MembershipNumber,
             MemberAddressLine = member.AddressLine,
             MemberAddressMatchKey = member.AddressMatchKey,
             ShowDeleted = showDeleted,
@@ -251,7 +250,7 @@ public class PaymentAddressesController : Controller
             .AsNoTracking()
             .Where(m => m.Id == memberId)
             .Select(m => new MemberContext(m.Id, m.FirstName + " " + m.LastName,
-                m.MembershipNumber, m.Street, m.HouseNumber, m.PostalCode, m.City,
+                m.Street, m.HouseNumber, m.PostalCode, m.City,
                 m.AddressMatchKey))
             .FirstOrDefaultAsync(ct);
 
@@ -315,7 +314,6 @@ public class PaymentAddressesController : Controller
     private static void Describe(PaymentAddressFormViewModel form, MemberContext member)
     {
         form.MemberName = member.FullName;
-        form.MembershipNumber = member.MembershipNumber;
         form.MemberAddressLine = member.AddressLine;
     }
 
@@ -348,7 +346,7 @@ public class PaymentAddressesController : Controller
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Dane członka potrzebne na tym ekranie - bez wczytywania całej encji.</summary>
-    private sealed record MemberContext(int Id, string FullName, string MembershipNumber,
+    private sealed record MemberContext(int Id, string FullName,
         string? Street, string? HouseNumber, string? PostalCode, string? City,
         string? AddressMatchKey)
     {

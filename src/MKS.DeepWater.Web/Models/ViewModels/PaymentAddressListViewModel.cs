@@ -7,7 +7,6 @@ public class PaymentAddressListViewModel
 {
     public int MemberId { get; set; }
     public string MemberName { get; set; } = string.Empty;
-    public string MembershipNumber { get; set; } = string.Empty;
 
     /// <summary>Adres z karty członka - dopasowuje się bez wpisywania go na tej liście.</summary>
     public string MemberAddressLine { get; set; } = string.Empty;

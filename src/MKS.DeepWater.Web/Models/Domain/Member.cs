@@ -10,10 +10,6 @@ public class Member : IAuditable, ISoftDeletable
 {
     public int Id { get; set; }
 
-    [Required, StringLength(20)]
-    [Display(Name = "Numer członkowski")]
-    public string MembershipNumber { get; set; } = string.Empty;
-
     [Required, StringLength(100)]
     [Display(Name = "Imię")]
     public string FirstName { get; set; } = string.Empty;

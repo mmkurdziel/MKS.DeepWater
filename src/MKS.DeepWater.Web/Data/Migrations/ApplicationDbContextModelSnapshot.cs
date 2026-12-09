@@ -244,11 +244,6 @@ namespace MKS.DeepWater.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("MembershipNumber")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
@@ -283,9 +278,6 @@ namespace MKS.DeepWater.Web.Data.Migrations
                     b.HasIndex("AddressMatchKey");
 
                     b.HasIndex("DeletedAt");
-
-                    b.HasIndex("MembershipNumber")
-                        .IsUnique();
 
                     b.HasIndex("LastName", "FirstName");
 

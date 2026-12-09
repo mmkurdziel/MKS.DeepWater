@@ -21,7 +21,7 @@
 
 <form method="get" class="row g-2 align-items-end mb-3">
     <div class="col-sm-4">
-        <label class="form-label small text-muted" for="search">Szukaj (nazwisko, imię, nr)</label>
+        <label class="form-label small text-muted" for="search">Szukaj (nazwisko, imię)</label>
         <input id="search" name="search" value="@Model.Search" class="form-control form-control-sm" />
     </div>
     <div class="col-sm-3">
@@ -84,7 +84,7 @@
             @foreach (var member in Model.Items)
             {
                 <tr class="@(member.IsDeleted ? "table-warning text-muted" : null)">
-                    <td>@member.MembershipNumber</td>
+                    <td>@member.Id</td>
                     <td>
                         @member.FullName
                         @if (member.IsDeleted)

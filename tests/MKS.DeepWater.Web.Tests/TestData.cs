@@ -10,12 +10,11 @@ namespace MKS.DeepWater.Web.Tests;
 /// </summary>
 public static class TestData
 {
-    public static Member Member(string membershipNumber, decimal personCount = 1m,
+    public static Member Member(string oznaczenie = "001", decimal personCount = 1m,
         MemberStatus status = MemberStatus.Active) => new()
         {
-            MembershipNumber = membershipNumber,
             FirstName = "Jan",
-            LastName = "Testowy " + membershipNumber,
+            LastName = "Testowy " + oznaczenie,
             Status = status,
             PersonCount = personCount
         };

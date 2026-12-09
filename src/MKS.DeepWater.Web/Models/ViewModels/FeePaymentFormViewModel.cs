@@ -47,7 +47,6 @@ public class FeePaymentFormViewModel
     // --- Kontekst do wyświetlenia; ustawiany zawsze po stronie serwera ---
 
     public string MemberName { get; set; } = string.Empty;
-    public string MembershipNumber { get; set; } = string.Empty;
     public decimal PersonCount { get; set; }
     public decimal BaseFeeAmount { get; set; }
     public decimal TargetAmount { get; set; }

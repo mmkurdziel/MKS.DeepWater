@@ -34,7 +34,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<Member>(e =>
         {
-            e.HasIndex(m => m.MembershipNumber).IsUnique();
             e.HasIndex(m => new { m.LastName, m.FirstName });
             e.HasIndex(m => m.DeletedAt);
             // Klucz adresu z karty członka jest indeksowany tak samo jak klucze adresów

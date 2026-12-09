@@ -53,7 +53,6 @@ public class MembersControllerCancellationTests
         using var db = TestDb.Create();
         db.Context.Members.Add(new Member
         {
-            MembershipNumber = "001",
             FirstName = "Jan",
             LastName = "Testowy"
         });

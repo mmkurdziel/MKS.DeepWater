@@ -55,7 +55,6 @@ public class PaymentAddressFormViewModel
     // --- Kontekst do wyświetlenia; ustawiany zawsze po stronie serwera ---
 
     public string MemberName { get; set; } = string.Empty;
-    public string MembershipNumber { get; set; } = string.Empty;
 
     /// <summary>Adres z karty członka - ten dopasowuje się sam, bez wpisywania go tutaj.</summary>
     public string MemberAddressLine { get; set; } = string.Empty;

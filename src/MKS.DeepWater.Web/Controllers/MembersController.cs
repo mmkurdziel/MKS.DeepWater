@@ -4,7 +4,6 @@ using MKS.DeepWater.Web.Models.ViewModels;
 using MKS.DeepWater.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MKS.DeepWater.Web.Controllers;
@@ -38,8 +37,7 @@ public class MembersController : Controller
             var term = search.Trim();
             query = query.Where(m =>
                 m.LastName.Contains(term) ||
-                m.FirstName.Contains(term) ||
-                m.MembershipNumber.Contains(term));
+                m.FirstName.Contains(term));
         }
 
         if (status.HasValue)
@@ -52,7 +50,6 @@ public class MembersController : Controller
             .Select(m => new MemberListItem
             {
                 Id = m.Id,
-                MembershipNumber = m.MembershipNumber,
                 FullName = m.FirstName + " " + m.LastName,
                 PhoneNumber = m.PhoneNumber,
                 Street = m.Street,
@@ -91,9 +88,6 @@ public class MembersController : Controller
     public async Task<IActionResult> Create(MemberFormViewModel form, CancellationToken ct)
     {
         ValidateRules(form);
-        // Nowy rekord nie może wykluczać z kontroli unikalności żadnego Id - Id z formularza
-        // przychodzi od klienta i wskazanie nim istniejącego członka obeszłoby walidację.
-        await ValidateMembershipNumberAsync(form.MembershipNumber, excludeId: 0, ct);
         if (!ModelState.IsValid)
         {
             return View(form);
@@ -102,13 +96,9 @@ public class MembersController : Controller
         var member = new Member();
         Apply(form, member);
         _db.Members.Add(member);
+        await _db.SaveChangesAsync(ct);
 
-        if (!await TrySaveAsync(ct))
-        {
-            return View(form);
-        }
-
-        TempData["Message"] = $"Dodano członka {member.FullName} (nr {member.MembershipNumber}).";
+        TempData["Message"] = $"Dodano członka {member.FullName} (nr {member.Id}).";
         return RedirectToAction(nameof(Index));
     }
 
@@ -142,7 +132,6 @@ public class MembersController : Controller
         }
 
         ValidateRules(form);
-        await ValidateMembershipNumberAsync(form.MembershipNumber, excludeId: id, ct);
         if (!ModelState.IsValid)
         {
             return View(form);
@@ -154,10 +143,7 @@ public class MembersController : Controller
         // Zapis idzie jedną transakcją razem z edycją członka.
         var sync = await _fees.SyncOpenYearPersonCountAsync(member, ct);
 
-        if (!await TrySaveAsync(ct))
-        {
-            return View(form);
-        }
+        await _db.SaveChangesAsync(ct);
 
         TempData["Message"] = sync is null
             ? $"Zapisano zmiany dla {member.FullName}."
@@ -218,29 +204,6 @@ public class MembersController : Controller
         return RedirectToAction(nameof(Index), new { showDeleted = true });
     }
 
-    /// <summary>
-    /// Numer członkowski jest unikalny także wśród usuniętych rekordów.
-    /// <paramref name="excludeId"/> pochodzi z serwera (0 dla nowego rekordu, Id z trasy przy edycji).
-    /// </summary>
-    private async Task ValidateMembershipNumberAsync(string? membershipNumber, int excludeId,
-        CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(membershipNumber))
-        {
-            return;
-        }
-
-        var number = membershipNumber.Trim();
-        var taken = await _db.Members
-            .IgnoreQueryFilters()
-            .AnyAsync(m => m.MembershipNumber == number && m.Id != excludeId, ct);
-
-        if (taken)
-        {
-            AddMembershipNumberTakenError();
-        }
-    }
-
     /// <summary>Reguły obejmujące kilka pól - uruchamiane zawsze, niezależnie od błędów pojedynczych pól.</summary>
     private void ValidateRules(MemberFormViewModel form)
     {
@@ -253,36 +216,10 @@ public class MembersController : Controller
         }
     }
 
-    /// <summary>
-    /// Zapis z obsługą kolizji unikalnego numeru - wyścig dwóch osób wpisujących ten sam numer
-    /// kończy się błędem walidacji, a nie wyjątkiem z indeksu bazy.
-    /// </summary>
-    private async Task<bool> TrySaveAsync(CancellationToken ct)
-    {
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateException ex) when (IsMembershipNumberConflict(ex))
-        {
-            AddMembershipNumberTakenError();
-            return false;
-        }
-    }
-
-    private static bool IsMembershipNumberConflict(DbUpdateException ex) =>
-        ex.InnerException is SqliteException { SqliteErrorCode: 19 } sqlite &&
-        sqlite.Message.Contains("Members.MembershipNumber", StringComparison.OrdinalIgnoreCase);
-
-    private void AddMembershipNumberTakenError() =>
-        ModelState.AddModelError(nameof(MemberFormViewModel.MembershipNumber),
-            "Ten numer członkowski jest już zajęty (sprawdź także usunięte rekordy).");
 
     private static MemberFormViewModel ToForm(Member member) => new()
     {
         Id = member.Id,
-        MembershipNumber = member.MembershipNumber,
         FirstName = member.FirstName,
         LastName = member.LastName,
         PhoneNumber = member.PhoneNumber,
@@ -297,7 +234,6 @@ public class MembersController : Controller
 
     private static void Apply(MemberFormViewModel form, Member member)
     {
-        member.MembershipNumber = form.MembershipNumber.Trim();
         member.FirstName = form.FirstName.Trim();
         member.LastName = form.LastName.Trim();
         member.PhoneNumber = Trimmed(form.PhoneNumber);

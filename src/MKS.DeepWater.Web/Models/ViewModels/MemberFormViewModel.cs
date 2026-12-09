@@ -10,11 +10,6 @@ public class MemberFormViewModel
 
     public bool IsNew => Id == 0;
 
-    [Required(ErrorMessage = "Podaj numer członkowski.")]
-    [StringLength(20, ErrorMessage = "Numer członkowski może mieć maksymalnie 20 znaków.")]
-    [Display(Name = "Numer członkowski")]
-    public string MembershipNumber { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Podaj imię.")]
     [StringLength(100, ErrorMessage = "Imię może mieć maksymalnie 100 znaków.")]
     [Display(Name = "Imię")]

@@ -47,7 +47,6 @@ public class FeesController : Controller
             .Select(y => new FeeYearRow
             {
                 MemberId = y.MemberId,
-                MembershipNumber = y.Member!.MembershipNumber,
                 FirstName = y.Member.FirstName,
                 LastName = y.Member.LastName,
                 Status = y.Member.Status,
@@ -330,7 +329,6 @@ public class FeesController : Controller
         if (dimension?.Member is not null)
         {
             form.MemberName = dimension.Member.FullName;
-            form.MembershipNumber = dimension.Member.MembershipNumber;
             form.PersonCount = dimension.PersonCount;
             form.BaseFeeAmount = dimension.BaseFeeAmount;
             form.TargetAmount = dimension.TargetAmount;
@@ -342,7 +340,6 @@ public class FeesController : Controller
                 .FirstOrDefaultAsync(m => m.Id == form.MemberId, ct);
 
             form.MemberName = member?.FullName ?? string.Empty;
-            form.MembershipNumber = member?.MembershipNumber ?? string.Empty;
         }
 
         // Suma pozostałych wpłat - bez tej edytowanej, żeby „pozostało" miało sens.

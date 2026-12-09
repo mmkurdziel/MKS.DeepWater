@@ -177,7 +177,6 @@ public static class DbInitializer
         db.Members.AddRange(
             new Member
             {
-                MembershipNumber = "001",
                 FirstName = "Anna",
                 LastName = "Kowalska",
                 PhoneNumber = "600100200",
@@ -190,7 +189,6 @@ public static class DbInitializer
             },
             new Member
             {
-                MembershipNumber = "002",
                 FirstName = "Marek",
                 LastName = "Nowak",
                 PhoneNumber = "601300400",
@@ -203,7 +201,6 @@ public static class DbInitializer
             },
             new Member
             {
-                MembershipNumber = "003",
                 FirstName = "Ewa",
                 LastName = "Wiśniewska",
                 PhoneNumber = "602500600",
@@ -216,7 +213,6 @@ public static class DbInitializer
             },
             new Member
             {
-                MembershipNumber = "004",
                 FirstName = "Piotr",
                 LastName = "Zając",
                 PhoneNumber = "603700800",
@@ -236,8 +232,8 @@ public static class DbInitializer
         // prawa, nie obowiązek składkowy.
         await new MembershipFeeService(db).OpenFeeYearAsync(year, CancellationToken.None);
 
-        var anna = await db.Members.FirstAsync(m => m.MembershipNumber == "001");
-        var piotr = await db.Members.FirstAsync(m => m.MembershipNumber == "004");
+        var anna = await db.Members.FirstAsync(m => m.FirstName == "Anna");
+        var piotr = await db.Members.FirstAsync(m => m.FirstName == "Piotr");
 
         // Rok archiwalny zakładany wprost, z mniejszym gospodarstwem i niższą stawką -
         // pokazuje, że zmiana liczby osób na karcie nie przepisuje historii. Przez serwis
