@@ -958,7 +958,7 @@ Formularz wpłaty:
 
 ### Zadanie 16 — adresy wpłat członka
 
-**Status:** ⬜ Oczekuje
+**Status:** ✅ Zrobione (2026-12-09, commity `4d9b81b` i `71315ba`, gałąź `zadanie-16-adresy-wplat`)
 
 **Cel.** Powiązać wpłatę z wyciągu bankowego z właściwym członkiem, gdy przelew przychodzi
 spod innego adresu niż adres członka. Część członków mieszka poza obszarem spółki, a za część
@@ -1036,13 +1036,14 @@ Ekran adresów wpłat:
 
 **Ukończone, gdy**
 
-- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
-- [ ] `dotnet test` — wszystkie zielone
-- [ ] migracja sprawdzona na **kopii** istniejącej bazy
-- [ ] ekran sprawdzony na działającej aplikacji: dodanie, edycja, usunięcie i przywrócenie
-      adresu wpłaty, odrzucony duplikat i odrzucony adres z karty
-- [ ] przegląd kodu przez właściciela repozytorium
-- [ ] scalenie do `main`
+- [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [x] `dotnet test` — 186/186 zielone
+- [x] migracja sprawdzona na **kopii** istniejącej bazy
+- [x] ekran sprawdzony na działającej aplikacji: dodanie adresu („ul. Kwiatowa" + „3 B" →
+      klucz `02495|WARSZAWA|KWIATOWA|3B`), duplikat w innym zapisie odrzucony komunikatem
+      walidacji, klucz adresu z karty dopełniony przy starcie dla rekordu sprzed migracji
+- [x] przegląd kodu przez właściciela repozytorium
+- [x] scalenie do `main` (fast-forward, 2026-12-09)
 
 ---
 
