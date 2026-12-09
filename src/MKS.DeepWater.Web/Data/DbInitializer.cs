@@ -14,6 +14,12 @@ public static class DbInitializer
     public const string AdminRole = "Administrator";
     public const string ClerkRole = "Pracownik";
 
+    /// <summary>
+    /// Klucz konfiguracji sterujący danymi demonstracyjnymi. Domyślnie włączone - świeża baza
+    /// na nowej maszynie ma mieć czym pokazać ekrany; wyłączane tam, gdzie wchodzą dane realne.
+    /// </summary>
+    public const string SeedDemoKey = "SeedDemo:Enabled";
+
     /// <summary>Ile wierszy dopełnia jedno zapytanie - z zapasem pod limit parametrów SQLite.</summary>
     private const int BackfillChunkSize = 200;
 
@@ -80,7 +86,13 @@ public static class DbInitializer
             await userManager.AddToRoleAsync(admin, AdminRole);
         }
 
-        await SeedDemoMembersAsync(db);
+        // Dane demonstracyjne powstają tylko wtedy, gdy są chciane. Na instancji wyczyszczonej
+        // pod import prawdziwej listy członków odtworzyłyby się przy najbliższym starcie -
+        // wystarczy, że tabela członków jest chwilowo pusta.
+        if (configuration.GetValue(SeedDemoKey, defaultValue: true))
+        {
+            await SeedDemoMembersAsync(db);
+        }
     }
 
     /// <summary>
