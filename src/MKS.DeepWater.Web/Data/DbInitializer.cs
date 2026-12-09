@@ -15,8 +15,10 @@ public static class DbInitializer
     public const string ClerkRole = "Pracownik";
 
     /// <summary>
-    /// Klucz konfiguracji sterujący danymi demonstracyjnymi. Domyślnie włączone - świeża baza
-    /// na nowej maszynie ma mieć czym pokazać ekrany; wyłączane tam, gdzie wchodzą dane realne.
+    /// Klucz konfiguracji sterujący danymi demonstracyjnymi. W repozytorium ustawiony na
+    /// <c>false</c>: w bazie są prawdziwi członkowie spółki i wymyślone rekordy nie mają się
+    /// mieszać z danymi, na których liczy się składki. Włącz jawnie, jeśli potrzebujesz
+    /// czym wypełnić ekrany na świeżej maszynie.
     /// </summary>
     public const string SeedDemoKey = "SeedDemo:Enabled";
 
