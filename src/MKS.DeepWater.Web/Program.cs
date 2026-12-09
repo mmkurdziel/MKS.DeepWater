@@ -56,6 +56,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
+
 // Cała aplikacja wymaga zalogowania; wyjątki oznaczone [AllowAnonymous].
 builder.Services.AddControllersWithViews(options =>
 {
@@ -63,6 +64,13 @@ builder.Services.AddControllersWithViews(options =>
 });
 
 var app = builder.Build();
+
+// Jednorazowy import listy członków z arkusza. Kończy proces bez wstawania serwera:
+// to narzędzie wiersza poleceń, nie ekran aplikacji.
+if (MemberCsvImportCommand.IsRequested(args))
+{
+    return await MemberCsvImportCommand.RunAsync(args, app.Services);
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -88,3 +96,5 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+return 0;

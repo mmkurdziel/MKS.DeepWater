@@ -47,7 +47,7 @@ public class FeesController : Controller
             .Select(y => new FeeYearRow
             {
                 MemberId = y.MemberId,
-                FirstName = y.Member.FirstName,
+                FirstName = y.Member!.FirstName,
                 LastName = y.Member.LastName,
                 Status = y.Member.Status,
                 BaseFeeAmount = y.BaseFeeAmount,

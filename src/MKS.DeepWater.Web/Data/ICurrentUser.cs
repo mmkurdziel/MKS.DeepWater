@@ -20,6 +20,9 @@ public sealed class FixedCurrentUser : ICurrentUser
     /// <summary>Aktor zapisów robionych przez import wyciągu bankowego.</summary>
     public const string BankImportActor = "import:bank-csv";
 
+    /// <summary>Aktor zapisów robionych przez jednorazowy import listy członków z arkusza.</summary>
+    public const string MemberImportActor = "import:lista-czlonkow";
+
     /// <summary>Aktor zapisów robionych przy starcie aplikacji (migracje, dane startowe).</summary>
     public const string SeedActor = "system:seed";
 
