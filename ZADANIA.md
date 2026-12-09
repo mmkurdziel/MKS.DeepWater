@@ -1051,7 +1051,7 @@ Ekran adresów wpłat:
 
 ### Zadanie 17 — bez numeru członkowskiego
 
-**Status:** ⬜ Oczekuje
+**Status:** ✅ Zrobione (2026-12-09, commit `cb7f1d0`, gałąź `zadanie-17-bez-numeru-czlonkowskiego`)
 
 **Cel.** Usunąć z modelu pole, które niczego nie opisuje. Spółka nie posługuje się numerem
 członkowskim; „numer" to po prostu kolejny rekord w bazie. Dziś `MembershipNumber` jest
@@ -1087,11 +1087,11 @@ wymyślać wartość, a przy imporcie — generować ją sztucznie.
 
 **Ukończone, gdy**
 
-- [ ] `dotnet build` — 0 błędów, 0 ostrzeżeń
-- [ ] `dotnet test` — wszystkie zielone
-- [ ] migracja sprawdzona na **kopii** istniejącej bazy
-- [ ] przegląd kodu przez właściciela repozytorium
-- [ ] scalenie do `main`
+- [x] `dotnet build` — 0 błędów, 0 ostrzeżeń
+- [x] `dotnet test` — 188/188 zielone
+- [x] migracja sprawdzona na **kopii** istniejącej bazy (na SQLite usunięcie kolumny przebudowuje tabelę, więc migracja nie idzie w transakcji)
+- [x] przegląd kodu przez właściciela repozytorium
+- [x] scalenie do `main` (fast-forward, 2026-12-09)
 
 ---
 
